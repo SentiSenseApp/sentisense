@@ -1414,7 +1414,7 @@ class SentiSenseClient:
 
         Auto-unwrapped. Access via ``result.earnings`` (list of events) and
         ``result.metadata``. Check ``result.is_preview``: a FREE key sees the
-        current week, a PRO key sees the full forward window (about 30 days).
+        current week, a PRO key sees the full forward window (about 60 days).
         Field richness is identical across tiers; the gate is the window.
 
         Args:

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.81.1
+
+### Fixed
+
+- The `get_earnings_calendar()` docstring now says a PRO key sees the full forward window of
+  about 60 days, matching the API. It said about 30 days.
+
 ## 0.81.0
 
 ### Added
