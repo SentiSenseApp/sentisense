@@ -2273,7 +2273,7 @@ class SentiSenseClient:
         )
 
     def get_analyst_estimates(self, ticker: str) -> PreviewResult[Dict[str, Any]]:
-        """Get forward EPS estimates and earnings surprise history for a ticker.
+        """Get forward EPS and revenue estimates and earnings surprise history for a ticker.
 
         Free users receive 1 estimate (current quarter) plus the 2 most recent
         surprises; PRO users receive the full history.
@@ -2283,7 +2283,7 @@ class SentiSenseClient:
         absent on older responses, so read it with ``result.data.get("ticker")``.
         :class:`AnalystEstimates` annotates these optional dictionary keys.
 
-        ``data["estimates"]`` is a list of forward EPS estimates, each
+        ``data["estimates"]`` is a list of forward EPS and revenue estimates, each
         with:
 
         - ``periodLabel``: the period as sent by the API. Its format varies by period:
@@ -2293,6 +2293,18 @@ class SentiSenseClient:
           or ``"NEXT_YEAR"``. Key on this rather than on ``periodLabel``.
         - ``estimateLow``, ``estimateMean``, ``estimateHigh``: EPS per share.
         - ``numberOfAnalysts``: analysts contributing to the estimate.
+        - ``revenueLow``, ``revenueMean``, ``revenueHigh``: revenue in US dollars
+          (absolute, not millions), and ``numberOfAnalystsRevenue``: analysts
+          contributing to it. ``None`` when the row carries no revenue estimate.
+        - ``fiscalPeriodEnd``: last day of the fiscal period the row estimates
+          (``YYYY-MM-DD``), or ``None`` when not known.
+        - ``fiscalQuarter``: the fiscal quarter the row estimates, such as
+          ``"Q3 2026"``, labelled as on the earnings calendar. Quarter rows only:
+          ``None`` on year rows; absent on older responses.
+        - ``calendarPeriod``: the month and year in which that quarter ends, such as
+          ``"Jan 2027"``. Quarter rows only: ``None`` on year rows; absent on older
+          responses. The exported :class:`AnalystEstimate` annotates these optional
+          dictionary keys.
 
         ``data["surprises"]`` lists reported quarters, newest first, each with:
 

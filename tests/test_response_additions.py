@@ -11,6 +11,7 @@ import pytest
 from sentisense import (
     AnalystAction,
     AnalystEarningsSurprise,
+    AnalystEstimate,
     DossierAllowance,
     EarningsEvent,
     EarningsSummariesResult,
@@ -118,6 +119,34 @@ def test_product_graph_category_is_unmodified_and_optional(category):
     assert graph.nodes[1]["category"] == category
     assert graph.nodes[0].category is None
     assert graph.nodes[2].category is None
+
+
+def test_estimate_quarter_rows_carry_fiscal_quarter_and_calendar_period():
+    payload = {
+        "isPreview": False,
+        "previewReason": None,
+        "data": {
+            "ticker": "EXMP",
+            "estimates": [
+                {"periodLabel": "2026-04-22", "periodType": "CURRENT_QUARTER",
+                 "estimateMean": 0.5, "fiscalPeriodEnd": "2026-03-31",
+                 "fiscalQuarter": "Q1 2026", "calendarPeriod": "Mar 2026"},
+                {"periodLabel": "0y", "periodType": "CURRENT_YEAR", "estimateMean": 2.2,
+                 "fiscalPeriodEnd": "2026-12-31", "fiscalQuarter": None, "calendarPeriod": None},
+                {"periodLabel": "+1q", "periodType": "NEXT_QUARTER", "estimateMean": 0.55},
+            ],
+            "surprises": [],
+        },
+    }
+    result = call_with_payload("get_analyst_estimates", payload, "EXMP")
+    quarter, year, older = (cast(AnalystEstimate, row) for row in result.data["estimates"])
+    assert quarter["fiscalQuarter"] == "Q1 2026"
+    assert quarter["calendarPeriod"] == "Mar 2026"
+    assert year["fiscalQuarter"] is None and year["calendarPeriod"] is None
+    # A response from before the fields existed still parses; the keys are simply absent.
+    assert older.get("fiscalQuarter") is None and "calendarPeriod" not in older
+    assert AnalystEstimate.__total__ is False
+    assert {"fiscalQuarter", "calendarPeriod"} <= set(AnalystEstimate.__annotations__)
 
 
 def test_dictionary_annotations_have_no_required_keys():

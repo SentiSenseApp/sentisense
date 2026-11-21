@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.81.0
+
+### Added
+
+- `AnalystEstimate`, a `TypedDict` naming every key the docs list for one row of
+  `get_analyst_estimates().data["estimates"]`: the period (`periodLabel`, `periodType`,
+  `fiscalPeriodEnd`), the EPS estimate (`estimateLow`, `estimateMean`, `estimateHigh`,
+  `numberOfAnalysts`), the revenue estimate (`revenueLow`, `revenueMean`, `revenueHigh`,
+  `numberOfAnalystsRevenue`), and two keys new to the docs, `fiscalQuarter` (such as
+  `"Q3 2026"`, the same label as the earnings calendar's) and `calendarPeriod` (the month the
+  quarter ends, such as `"Jan 2027"`): set on quarter rows, `None` on year rows. The API already
+  sent them all. Rows are still plain dictionaries, so nothing changes at runtime.
+
+### Changed
+
+- `AnalystEstimates.estimates` is now `List[AnalystEstimate]` instead of
+  `List[Dict[str, Any]]`. A type checker now knows each row's keys; code that assigns that list
+  to a variable annotated `List[Dict[str, Any]]` needs the annotation changed to
+  `List[AnalystEstimate]` (or `Sequence[Mapping[str, object]]`).
+
 ## 0.80.0
 
 ### Added

@@ -48,6 +48,48 @@ class AnalystEarningsSurprise(TypedDict, total=False):
     surprisePct: Optional[float]
 
 
+class AnalystEstimate(TypedDict, total=False):
+    """Optional wire keys for one forward estimate row; the client keeps returning dictionaries.
+
+    ``periodType`` is ``"CURRENT_QUARTER"``, ``"NEXT_QUARTER"``, ``"CURRENT_YEAR"`` or
+    ``"NEXT_YEAR"``; key on it rather than on ``periodLabel``, which is a date for a
+    quarter whose report date is known and a relative code (``"0q"``, ``"+1q"``,
+    ``"0y"``, ``"+1y"``) otherwise. ``estimateLow``, ``estimateMean`` and
+    ``estimateHigh`` are EPS in US dollars per share, and ``numberOfAnalysts`` counts
+    the analysts behind them. ``revenueLow``, ``revenueMean`` and ``revenueHigh`` are
+    revenue estimates in US dollars (absolute, not millions), and
+    ``numberOfAnalystsRevenue`` counts their analysts separately. A row can carry EPS
+    without revenue or revenue without EPS; the missing side is ``None``. Revenue is
+    ``None`` for a company that does not report in US dollars.
+
+    ``fiscalPeriodEnd`` is the last day of the fiscal period the row estimates, an ISO
+    date (``"YYYY-MM-DD"``) in the company's own fiscal calendar, or ``None`` when not
+    known.
+
+    ``fiscalQuarter`` is the fiscal quarter the row estimates, in the company's own
+    fiscal calendar (``"Q3 2026"``), the same label as the earnings calendar's
+    ``fiscalQuarter``. ``calendarPeriod`` is the month and year in which that quarter
+    ends (``"Jan 2027"``); a quarter that closes in the first days of a month (a
+    52/53-week year) names that month. Both are quarter-row fields: ``None`` on the
+    year rows and when not established, and absent on older responses, so read them
+    with ``row.get(...)``.
+    """
+
+    periodLabel: Optional[str]
+    periodType: Optional[str]
+    fiscalPeriodEnd: Optional[str]  # ISO calendar day, YYYY-MM-DD.
+    fiscalQuarter: Optional[str]
+    calendarPeriod: Optional[str]
+    estimateLow: Optional[float]
+    estimateMean: Optional[float]
+    estimateHigh: Optional[float]
+    numberOfAnalysts: Optional[int]
+    revenueLow: Optional[float]
+    revenueMean: Optional[float]
+    revenueHigh: Optional[float]
+    numberOfAnalystsRevenue: Optional[int]
+
+
 class AnalystEstimates(TypedDict, total=False):
     """Optional wire keys for the dictionary in an estimates result's ``data``.
 
@@ -57,7 +99,7 @@ class AnalystEstimates(TypedDict, total=False):
     """
 
     ticker: str
-    estimates: List[Dict[str, Any]]
+    estimates: List[AnalystEstimate]
     surprises: List[AnalystEarningsSurprise]
 
 

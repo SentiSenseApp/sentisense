@@ -14,6 +14,7 @@ from sentisense.exceptions import (
 from sentisense.types import (
     AnalystAction,
     AnalystEarningsSurprise,
+    AnalystEstimate,
     AnalystEstimates,
     AssetMetadata,
     CalendarListing,
@@ -156,6 +157,7 @@ from sentisense.types import (
 __all__ = [
     "AnalystAction",
     "AnalystEarningsSurprise",
+    "AnalystEstimate",
     "AnalystEstimates",
     "InstitutionDetail",
     "InstitutionHistory",
