@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.82.0
+
+### Added
+
+- `get_insider_trades()` takes an optional keyword `limit`: the newest `limit` rows of the
+  same window, with `result.total_count` holding the number of rows in the whole window on
+  every tier. The server caps it at 1000 and rejects a value below 1. Omitting it returns
+  every row, as before, and sends exactly the request earlier versions sent. It needs the
+  server release of the week of 2026-11-23; an older server ignores it and returns every row.
+
 ## 0.81.1
 
 ### Fixed

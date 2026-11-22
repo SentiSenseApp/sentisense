@@ -191,7 +191,7 @@ Sources are `news`, `reddit`, `x`, `substack` and `youtube`. Documents carry sen
 | Method | Description |
 |--------|-------------|
 | `get_insider_activity(lookback_days=90)` | Buying and selling across the market, by ticker |
-| `get_insider_trades(ticker, lookback_days=90)` | Each filed trade in one stock |
+| `get_insider_trades(ticker, lookback_days=90, limit=None)` | Each filed trade in one stock |
 | `get_insider_cluster_buys(lookback_days=90)` | Stocks where three or more insiders bought recently |
 
 Count real buying and selling by `transactionCode` (`P` and `S` are open-market trades). `transactionType` also labels shares withheld for taxes, code `F`, as `SELL`. [Insider API docs](https://sentisense.ai/docs/api/insider-trading/)

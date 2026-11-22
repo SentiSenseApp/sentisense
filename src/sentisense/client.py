@@ -1849,18 +1849,42 @@ class SentiSenseClient:
             item_cls=InsiderActivity,
         )
 
-    def get_insider_trades(self, ticker: str, lookback_days: int = 90) -> PreviewResult[List[InsiderTrade]]:
+    def get_insider_trades(
+        self,
+        ticker: str,
+        lookback_days: int = 90,
+        *,
+        limit: Optional[int] = None,
+    ) -> PreviewResult[List[InsiderTrade]]:
         """Get individual insider transactions for a specific stock.
 
         Auto-unwrapped. Iterate directly: ``for t in result: ...``.
         Check ``result.is_preview`` for tier status.
 
+        Rows come newest first. Omitting ``limit`` returns every row in the window,
+        exactly as before. With ``limit``, the result holds the newest ``limit`` rows of
+        that same window and ``result.total_count`` is the number of rows in the whole
+        window, on every tier, so you can tell how much was left out. A free preview
+        still shows at most 5 rows.
+
         Args:
             ticker: Stock ticker symbol (e.g., ``"AAPL"``).
             lookback_days: Number of days to look back (1-365). Default 90.
+            limit: Maximum rows to return, newest first. Values above 1000 are capped
+                at 1000 by the server; a value below 1 is rejected with a 400. Omit
+                for every row in the window. Needs a server release from the week of
+                2026-11-23; an older server ignores it and returns every row.
+
+        Example::
+
+            latest = client.get_insider_trades("NVDA", limit=10)
+            print(len(latest), "of", latest.total_count)
         """
+        params: Dict[str, Any] = {"lookbackDays": lookback_days}
+        if limit is not None:
+            params["limit"] = limit
         return self._unwrap(
-            self._get(f"/api/v1/insider/trades/{_segment(ticker.upper(), 'ticker')}", params={"lookbackDays": lookback_days}).json(),
+            self._get(f"/api/v1/insider/trades/{_segment(ticker.upper(), 'ticker')}", params=params).json(),
             list_cls=InsiderTrade,
         )
 
