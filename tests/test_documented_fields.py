@@ -12,13 +12,27 @@ from pathlib import Path
 
 import pytest
 
-from sentisense import AnalystEarningsSurprise, AnalystEstimate, AnalystEstimates
+from sentisense import (
+    AnalystEarningsSurprise,
+    AnalystEstimate,
+    AnalystEstimates,
+    EventCategory,
+    EventCounts,
+    EventCountsDay,
+    HeadlineScore,
+    HeadlineScoreCounts,
+    HeadlineScoreLevel,
+    HeadlineScores,
+    HeadlineScoresDay,
+)
 
 FIXTURE = json.loads(
     (Path(__file__).parent / "fixtures" / "documented_fields.json").read_text(encoding="utf-8")
 )
 
 ESTIMATES = "GET /api/v1/analyst/{ticker}/estimates"
+EVENT_COUNTS = "GET /api/v2/metrics/entity/{entityId}/event-counts"
+HEADLINE_SCORES = "GET /api/v2/metrics/entity/{entityId}/headline-scores"
 
 # The type each documented table is declared by.
 TYPE_FOR_TABLE = {
@@ -26,6 +40,18 @@ TYPE_FOR_TABLE = {
         "data": AnalystEstimates,
         "estimates[]": AnalystEstimate,
         "surprises[]": AnalystEarningsSurprise,
+    },
+    EVENT_COUNTS: {
+        "data": EventCounts,
+        "categories[]": EventCategory,
+        "days[]": EventCountsDay,
+    },
+    HEADLINE_SCORES: {
+        "data": HeadlineScores,
+        "scores[]": HeadlineScore,
+        "levels[]": HeadlineScoreLevel,
+        "days[]": HeadlineScoresDay,
+        "days[].scores.<key>": HeadlineScoreCounts,
     },
 }
 

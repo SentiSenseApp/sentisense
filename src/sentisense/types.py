@@ -1876,6 +1876,145 @@ class MetricSlice(APIModel):
         return _with_extra(cls(**kwargs), data)
 
 
+# ── News event counts and headline scores ───────────────────
+#
+# Plain dictionaries at runtime: these TypedDicts name the wire keys. The envelope and
+# level keys ``from`` and ``to`` are Python keywords, so those two types use the
+# functional TypedDict form; read them as ``data["from"]`` and ``data["to"]``.
+
+
+class EventCategory(TypedDict, total=False):
+    """One entry of ``categories`` on an event-counts result.
+
+    ``eventTypes`` are the story event types the category groups, the same values as a
+    story's ``eventTypes``. Categories come in display order.
+    """
+
+    key: str
+    name: str
+    eventTypes: List[str]
+
+
+class EventCountsDay(TypedDict, total=False):
+    """One closed US Eastern day of an event-counts result, in ``days``.
+
+    ``headlines`` counts the news headlines tagged to the entity that day (every news
+    headline of the day on the market route). ``classified`` counts those the events model
+    placed in a category or in no event, ``noEvent`` those that report no event, and
+    ``withEvent`` is ``classified - noEvent``, the sum of ``categories``. ``categories``
+    holds every category key, zero included.
+    """
+
+    date: str  # ISO calendar day, YYYY-MM-DD, US Eastern.
+    headlines: int
+    classified: int
+    noEvent: int
+    withEvent: int
+    categories: Dict[str, int]
+
+
+#: The dictionary in an event-counts result's ``data``, from
+#: :meth:`SentiSenseClient.get_event_counts` and :meth:`SentiSenseClient.get_market_event_counts`.
+#: ``from`` and ``to`` are the window's first and last closed day (ISO ``YYYY-MM-DD``); ``asOf``
+#: is the newest day in ``days`` and ``None`` when none is served. ``timezone`` is
+#: ``"America/New_York"``. ``coverageStart`` is the first day served when the window reaches
+#: back before the day the events model began covering the entity's headlines, else ``None``.
+#: ``entity`` is the identifier as sent, or ``"market"``. ``days`` are oldest first, and a day
+#: not counted yet is absent.
+EventCounts = TypedDict(
+    "EventCounts",
+    {
+        "entity": str,
+        "from": str,
+        "to": str,
+        "asOf": Optional[str],
+        "timezone": str,
+        "coverageStart": Optional[str],
+        "categories": List[EventCategory],
+        "days": List[EventCountsDay],
+    },
+    total=False,
+)
+
+
+#: One level of a headline score, lowest first: headlines scored in ``[from, to)`` on the
+#: 0 to 100 scale, ``to`` ``None`` for the top level. ``strong`` says whether the level counts
+#: toward the day's ``strong``.
+HeadlineScoreLevel = TypedDict(
+    "HeadlineScoreLevel",
+    {
+        "name": str,
+        "from": float,
+        "to": Optional[float],
+        "strong": bool,
+    },
+    total=False,
+)
+
+
+class HeadlineScore(TypedDict, total=False):
+    """One score definition in a headline-scores result's ``scores``.
+
+    A headline is strong on the score when it scores ``strongFrom`` or more on the 0 to 100
+    scale; ``strongLabel`` says what that means in words. ``levels`` run lowest first, and a
+    headline scored below the lowest level counts in ``rated`` only.
+    """
+
+    key: str
+    name: str
+    strongFrom: float
+    strongLabel: str
+    levels: List[HeadlineScoreLevel]
+
+
+class HeadlineScoreCounts(TypedDict, total=False):
+    """One score on one day, in ``days[i]["scores"][key]``.
+
+    ``rated`` counts the headlines that received the score, ``strong`` those at or above
+    ``strongFrom`` (the sum of the strong levels), and ``levels`` the headlines per level,
+    in the order of the score's ``levels``.
+    """
+
+    rated: int
+    strong: int
+    levels: List[int]
+
+
+class HeadlineScoresDay(TypedDict, total=False):
+    """One closed US Eastern day of a headline-scores result, in ``days``.
+
+    ``rated`` counts the headlines the decision models scored, at most ``headlines``.
+    ``strongHeadlines`` counts a headline once however many scores were strong on it, so it
+    can be less than the sum of the scores' ``strong``.
+    """
+
+    date: str  # ISO calendar day, YYYY-MM-DD, US Eastern.
+    headlines: int
+    rated: int
+    strongHeadlines: int
+    scores: Dict[str, HeadlineScoreCounts]
+
+
+#: The dictionary in a headline-scores result's ``data``, from
+#: :meth:`SentiSenseClient.get_headline_scores` and
+#: :meth:`SentiSenseClient.get_market_headline_scores`. The envelope keys are those of
+#: :data:`EventCounts`; ``scores`` holds the score definitions in display order.
+HeadlineScores = TypedDict(
+    "HeadlineScores",
+    {
+        "entity": str,
+        "from": str,
+        "to": str,
+        "asOf": Optional[str],
+        "timezone": str,
+        "coverageStart": Optional[str],
+        "scores": List[HeadlineScore],
+        "days": List[HeadlineScoresDay],
+    },
+    total=False,
+)
+
+
 # ── Institutional types ─────────────────────────────────────
 
 

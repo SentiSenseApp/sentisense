@@ -135,10 +135,16 @@ Figures are in the company's own currency (`reportedCurrency`), never converted.
 | `get_metrics_distribution(symbol, metric_type="mentions", dimension="source", start_time=None, end_time=None)` | One metric split by source |
 | `get_stock_metrics_breakdown(ticker, metric_type, start_time, end_time)` | One metric for a stock, split across the people, products and companies linked to it |
 | `get_metrics_slices(symbol, metric_type)` | The slice dimensions the API reports for a metric; today only the entity's type marker, so pass `"source"` to `get_metrics_distribution` directly |
+| `get_event_counts(symbol, days=None, from_date=None, to_date=None)` | What a stock's or entity's news headlines were about, per day: counts in seven event categories |
+| `get_market_event_counts(days=None, from_date=None, to_date=None)` | The same counts over every news headline in the market |
+| `get_headline_scores(symbol, days=None, from_date=None, to_date=None)` | How many of its headlines our models scored strongly for uncertainty, promotional framing and resolution stage, per day |
+| `get_market_headline_scores(days=None, from_date=None, to_date=None)` | The same scores over every news headline in the market |
 
 Metric types are `mentions`, `sentiment`, `sentisense_score`, `sentisense_rating`, `social_dominance`, `creators`, `app_review_count`, `app_rating`, `app_all_ratings_count` and `app_all_ratings_avg`.
 
 Sentiment runs from -1 to 1. The SentiSense Score is sentiment weighted by attention and has no fixed range. `start_time` and `end_time` are epoch milliseconds. [Metrics API docs](https://sentisense.ai/docs/api/metrics/)
+
+Event counts and headline scores are daily counts over closed US Eastern days, not the SentiSense Score; a free key receives the last 7 days. [Event counts and headline scores](https://sentisense.ai/docs/api/metrics/#event-counts-and-headline-scores)
 
 ### SentiSense Rating
 

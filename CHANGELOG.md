@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.83.0
+
+### Added
+
+- Four methods for the API's daily news counts. `get_event_counts(symbol)` and
+  `get_market_event_counts()` count, per closed US Eastern day, the news headlines our events
+  model classified and how many fall in each of seven categories; `get_headline_scores(symbol)`
+  and `get_market_headline_scores()` count the headlines our decision models scored strongly
+  for uncertainty, promotional framing and resolution stage. Each takes `days` (1 to 90) or
+  `from_date` and `to_date`, and returns a `PreviewResult` whose `data` is a dictionary typed by
+  the new `EventCounts` or `HeadlineScores`; read the window as `data["from"]` and `data["to"]`.
+  A free key receives the last 7 closed days. They need the server release that serves these
+  routes.
+
 ## 0.82.0
 
 ### Added

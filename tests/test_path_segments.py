@@ -13,7 +13,8 @@ Contracts gated here:
   An empty value is still sent as it always was, and the API answers it.
 * No request path in the client interpolates an argument without encoding it.
 
-``get_metrics_slices`` has its own, stricter tests in ``test_metric_slices.py``.
+``get_metrics_slices`` has its own, stricter tests in ``test_metric_slices.py``, and so do
+``get_event_counts`` and ``get_headline_scores`` in ``test_news_counts.py``.
 """
 
 import inspect
@@ -308,6 +309,9 @@ SLOTS = [
 
 _SLOTS_PER_METHOD = Counter(row[0] for row in SLOTS)
 
+# Methods that also refuse an empty or whitespace-only argument, tested in their own files.
+_STRICT_METHODS = {"get_metrics_slices", "get_event_counts", "get_headline_scores"}
+
 
 def _fill(args, value):
     return tuple(value if a is V else a for a in args)
@@ -382,6 +386,6 @@ class TestNoRequestPathInterpolatesRawArguments:
     def test_every_encoded_argument_is_in_the_table(self):
         in_source = Counter()
         for name, fn in inspect.getmembers(SentiSenseClient, inspect.isfunction):
-            if not name.startswith("_") and name != "get_metrics_slices":
+            if not name.startswith("_") and name not in _STRICT_METHODS:
                 in_source[name] = len(re.findall(r"_segment\(", inspect.getsource(fn)))
         assert +in_source == _SLOTS_PER_METHOD

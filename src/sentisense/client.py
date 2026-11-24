@@ -32,6 +32,7 @@ from sentisense.types import (
     EarningsSummariesResult,
     DocumentSearchResponse,
     EntitySearchResult,
+    EventCounts,
     FundamentalsPeriod,
     EtfAnalystAggregate,
     EtfHoldings,
@@ -40,6 +41,7 @@ from sentisense.types import (
     EtfMembership,
     EtfQuote,
     EtfSentimentAggregate,
+    HeadlineScores,
     HoldersHistory,
     Insight,
     InsiderActivity,
@@ -3181,6 +3183,159 @@ class SentiSenseClient:
             f"/metric/{_segment(metric_type, 'metric_type', strict=True)}/slices"
         )
         return self._parse_list(self._get(path).json(), MetricSlice)
+
+    # ── News event counts and headline scores (v2 metrics) ────────
+
+    @staticmethod
+    def _news_window(
+        days: Optional[int], from_date: Optional[str], to_date: Optional[str]
+    ) -> Dict[str, Any]:
+        params: Dict[str, Any] = {}
+        if days is not None:
+            params["days"] = days
+        if from_date is not None:
+            params["from"] = from_date
+        if to_date is not None:
+            params["to"] = to_date
+        return params
+
+    def get_event_counts(
+        self,
+        symbol: str,
+        days: Optional[int] = None,
+        from_date: Optional[str] = None,
+        to_date: Optional[str] = None,
+    ) -> PreviewResult[EventCounts]:
+        """Get daily news event counts for a stock or entity.
+
+        Per closed US Eastern day: the news headlines tagged to the entity, how many our
+        events model classified, how many report no event, and how many fall in each
+        category (results, product news, analyst actions, deals, legal, people, macro).
+        ``data["categories"]`` lists each category with the story event types it groups.
+        These are daily counts: no single headline's event type is returned.
+
+        ``data`` is a dictionary typed by :data:`~sentisense.types.EventCounts`; read the
+        window with ``data["from"]`` and ``data["to"]``. Today is never served, a day not
+        counted yet is absent (``data["asOf"]`` is the newest day served), and
+        ``data["coverageStart"]`` names the first day served when the window reaches back
+        before the entity's coverage began.
+
+        A PRO key receives the window asked for. A free key receives the last 7 closed days
+        whatever it asks for, with ``result.is_preview`` set.
+
+        Example::
+
+            result = client.get_event_counts("AAPL", days=7)
+            for day in result.data["days"]:
+                print(day["date"], day["withEvent"], day["categories"]["PRODUCT"])
+
+        Args:
+            symbol: Stock ticker (e.g. ``"AAPL"``) or entity urlSlug, as :meth:`get_metrics`
+                takes.
+            days: Closed days ending with yesterday (New York), 1 to 90. Omitted, the API
+                uses 30. Not combined with ``from_date`` and ``to_date``.
+            from_date: First day, ``"YYYY-MM-DD"`` (US Eastern), 2026-10-07 or later. Give it
+                with ``to_date``.
+            to_date: Last day, ``"YYYY-MM-DD"``, on or after ``from_date``; a later day than
+                yesterday is served as yesterday. The window holds at most 366 days.
+
+        Raises:
+            ValueError: ``symbol`` is empty, whitespace only, ``.`` or ``..``. No request is
+                sent.
+            NotFoundError: ``symbol`` matches no known entity.
+            APIError: HTTP 400 ``invalid_parameter`` for a window the API cannot serve.
+        """
+        return self._unwrap(
+            self._get(
+                f"/api/v2/metrics/entity/{_segment(symbol, 'symbol', strict=True)}/event-counts",
+                params=self._news_window(days, from_date, to_date),
+            ).json(),
+        )
+
+    def get_market_event_counts(
+        self,
+        days: Optional[int] = None,
+        from_date: Optional[str] = None,
+        to_date: Optional[str] = None,
+    ) -> PreviewResult[EventCounts]:
+        """Get daily news event counts for the whole market.
+
+        The market-wide form of :meth:`get_event_counts`: every news headline of the day,
+        each counted once, with ``data["entity"]`` set to ``"market"``. Same window
+        arguments, same response, same free preview of the last 7 closed days.
+        """
+        return self._unwrap(
+            self._get(
+                "/api/v2/metrics/market/event-counts",
+                params=self._news_window(days, from_date, to_date),
+            ).json(),
+        )
+
+    def get_headline_scores(
+        self,
+        symbol: str,
+        days: Optional[int] = None,
+        from_date: Optional[str] = None,
+        to_date: Optional[str] = None,
+    ) -> PreviewResult[HeadlineScores]:
+        """Get daily headline score counts for a stock or entity.
+
+        Per closed US Eastern day: how many of the entity's news headlines our decision
+        models scored, how many scored strongly on each score (``UNCERTAINTY``,
+        ``PROMOTION``, ``RESOLUTION``), and the count at each level. ``data["scores"]``
+        defines each score: ``strongFrom`` on the 0 to 100 scale and its levels. These are
+        daily counts, not the SentiSense Score, and no single headline's score is returned.
+
+        ``data`` is a dictionary typed by :data:`~sentisense.types.HeadlineScores`, with the
+        same window keys, preview and absence rules as :meth:`get_event_counts`.
+        ``strongHeadlines`` counts a headline once however many scores were strong on it.
+
+        Example::
+
+            result = client.get_headline_scores("AAPL", days=7)
+            for day in result.data["days"]:
+                print(day["date"], day["strongHeadlines"], day["scores"]["UNCERTAINTY"]["strong"])
+
+        Args:
+            symbol: Stock ticker (e.g. ``"AAPL"``) or entity urlSlug.
+            days: Closed days ending with yesterday (New York), 1 to 90. Omitted, the API
+                uses 30. Not combined with ``from_date`` and ``to_date``.
+            from_date: First day, ``"YYYY-MM-DD"`` (US Eastern), 2026-10-07 or later. Give it
+                with ``to_date``.
+            to_date: Last day, ``"YYYY-MM-DD"``, on or after ``from_date``; a later day than
+                yesterday is served as yesterday. The window holds at most 366 days.
+
+        Raises:
+            ValueError: ``symbol`` is empty, whitespace only, ``.`` or ``..``. No request is
+                sent.
+            NotFoundError: ``symbol`` matches no known entity.
+            APIError: HTTP 400 ``invalid_parameter`` for a window the API cannot serve.
+        """
+        return self._unwrap(
+            self._get(
+                f"/api/v2/metrics/entity/{_segment(symbol, 'symbol', strict=True)}/headline-scores",
+                params=self._news_window(days, from_date, to_date),
+            ).json(),
+        )
+
+    def get_market_headline_scores(
+        self,
+        days: Optional[int] = None,
+        from_date: Optional[str] = None,
+        to_date: Optional[str] = None,
+    ) -> PreviewResult[HeadlineScores]:
+        """Get daily headline score counts for the whole market.
+
+        The market-wide form of :meth:`get_headline_scores`: every news headline of the day,
+        each counted once, with ``data["entity"]`` set to ``"market"``. Same window
+        arguments, same response, same free preview of the last 7 closed days.
+        """
+        return self._unwrap(
+            self._get(
+                "/api/v2/metrics/market/headline-scores",
+                params=self._news_window(days, from_date, to_date),
+            ).json(),
+        )
 
     # ── Entity metrics endpoints (DEPRECATED: use get_metrics / get_metrics_distribution) ──
 
