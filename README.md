@@ -146,6 +146,16 @@ Sentiment runs from -1 to 1. The SentiSense Score is sentiment weighted by atten
 
 Event counts and headline scores are daily counts over closed US Eastern days, not the SentiSense Score; a free key receives the last 7 days. [News Signals API docs](https://sentisense.ai/docs/api/news-signals/)
 
+```python
+counts = client.get_event_counts("AAPL", days=7)      # or from_date="2026-11-01", to_date="2026-11-07"
+for day in counts.data["days"]:                       # oldest first
+    top = max(day["categories"], key=day["categories"].get)
+    print(day["date"], day["withEvent"], top)         # headlines that report an event, busiest category
+
+scores = client.get_headline_scores("AAPL", days=7)
+print([d["strongHeadlines"] for d in scores.data["days"]])   # headlines scored strongly per day
+```
+
 ### SentiSense Rating
 
 | Method | Description |
