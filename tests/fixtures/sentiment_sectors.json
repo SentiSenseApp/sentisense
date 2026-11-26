@@ -25,7 +25,77 @@
    "bottomStock": {
     "ticker": "EXMB",
     "value": -0.5
-   }
+   },
+   "scoreShifts": [
+    {
+     "ticker": "EXMA",
+     "companyName": "Example Energy A Corp",
+     "category": "improving",
+     "score30d": 4.1,
+     "score30dLabel": "Neutral",
+     "score7d": 41.1,
+     "score7dLabel": "Strong Bullish",
+     "scoreChange7d": 37.0,
+     "mentions7d": 785
+    },
+    {
+     "ticker": "EXMM",
+     "companyName": "Example Energy M Corp",
+     "category": "improving",
+     "score30d": 10.2,
+     "score30dLabel": "Slightly Bullish",
+     "score7d": 19.7,
+     "score7dLabel": "Bullish",
+     "scoreChange7d": 9.5,
+     "mentions7d": 148
+    },
+    {
+     "ticker": "EXMB",
+     "companyName": "Example Energy B Corp",
+     "category": "deteriorating",
+     "score30d": 18.0,
+     "score30dLabel": "Bullish",
+     "score7d": -7.5,
+     "score7dLabel": "Slightly Bearish",
+     "scoreChange7d": -25.5,
+     "mentions7d": 640
+    },
+    {
+     "ticker": "EXMN",
+     "companyName": "Example Energy N Corp",
+     "category": "deteriorating",
+     "score30d": 6.0,
+     "score30dLabel": "Slightly Bullish",
+     "score7d": -3.0,
+     "score7dLabel": "Neutral",
+     "scoreChange7d": -9.0,
+     "mentions7d": 96
+    }
+   ],
+   "mostMentioned": [
+    {
+     "ticker": "EXMA",
+     "companyName": "Example Energy A Corp",
+     "mentions7d": 785,
+     "mentionShare": 0.157,
+     "score7d": 41.1,
+     "score7dLabel": "Strong Bullish"
+    },
+    {
+     "ticker": "EXMB",
+     "companyName": "Example Energy B Corp",
+     "mentions7d": 640,
+     "mentionShare": 0.128,
+     "score7d": -7.5,
+     "score7dLabel": "Slightly Bearish"
+    },
+    {
+     "ticker": "EXMP",
+     "companyName": "Example Energy P Corp",
+     "mentions7d": 410,
+     "mentionShare": 0.082
+    }
+   ]
   },
   {
    "sector": "Consumer Staples",
@@ -47,7 +117,9 @@
    "bottomStock": {
     "ticker": "EXMD",
     "value": -0.4
-   }
+   },
+   "scoreShifts": [],
+   "mostMentioned": []
   },
   {
    "sector": "Health Care",
@@ -69,7 +141,38 @@
    "bottomStock": {
     "ticker": "EXMF",
     "value": -0.6
-   }
+   },
+   "scoreShifts": [
+    {
+     "ticker": "EXMQ",
+     "companyName": "Example Health Care Q Corp",
+     "category": "improving",
+     "score30d": 2.0,
+     "score30dLabel": "Neutral",
+     "score7d": 14.6,
+     "score7dLabel": "Bullish",
+     "scoreChange7d": 12.6,
+     "mentions7d": 330
+    }
+   ],
+   "mostMentioned": [
+    {
+     "ticker": "EXME",
+     "companyName": "Example Health Care E Corp",
+     "mentions7d": 1210,
+     "mentionShare": 0.1512,
+     "score7d": 9.3,
+     "score7dLabel": "Slightly Bullish"
+    },
+    {
+     "ticker": "EXMF",
+     "companyName": "Example Health Care F Corp",
+     "mentions7d": 960,
+     "mentionShare": 0.12,
+     "score7d": -2.2,
+     "score7dLabel": "Neutral"
+    }
+   ]
   },
   {
    "sector": "Real Estate",

@@ -9,6 +9,8 @@ Contracts gated here:
   as zero (a dispersion of ``0`` would claim the market agrees with itself).
 * Before the first pipeline run of a snapshot the body is empty, and the models read
   that as ``latest is None`` and empty lists rather than raising.
+* A sector row's ``scoreShifts`` and ``mostMentioned`` are absent on snapshots from before
+  they existed (``None``), and an empty list when the sector had nothing to list.
 """
 
 import dataclasses
@@ -23,6 +25,8 @@ from sentisense import (
     SentimentBreadth,
     SentimentBreadthBucket,
     SentimentSector,
+    SentimentSectorMostMentioned,
+    SentimentSectorScoreShift,
     SentimentSectors,
     SentimentStockRef,
     SentiSenseClient,
@@ -196,11 +200,84 @@ class TestSectorsParsing:
             assert set(raw) <= _declared(SentimentSector)
             assert dict(row.extra_fields) == {}
             assert set(raw["topStock"]) <= _declared(SentimentStockRef)
+            for shift in raw.get("scoreShifts", []):
+                assert set(shift) <= _declared(SentimentSectorScoreShift)
+            for ref in raw.get("mostMentioned", []):
+                assert set(ref) <= _declared(SentimentSectorMostMentioned)
+
+    @patch.object(SentiSenseClient, "_get")
+    def test_score_shifts_parse_into_typed_rows(self, mock_get, client):
+        mock_get.return_value = _mock_response(SECTORS)
+        energy = client.get_sentiment_sectors().sectors[0]
+
+        assert isinstance(energy.scoreShifts, list)
+        assert all(isinstance(s, SentimentSectorScoreShift) for s in energy.scoreShifts)
+        assert [(s.ticker, s.category) for s in energy.scoreShifts] == [
+            ("EXMA", "improving"), ("EXMM", "improving"),
+            ("EXMB", "deteriorating"), ("EXMN", "deteriorating"),
+        ]
+        top = energy.scoreShifts[0]
+        assert (top.score30d, top.score30dLabel) == (4.1, "Neutral")
+        assert (top.score7d, top.score7dLabel) == (41.1, "Strong Bullish")
+        assert (top.scoreChange7d, top.mentions7d) == (37.0, 785)
+        assert top.companyName == "Example Energy A Corp"
+        assert top.scoreChange7d == pytest.approx(top.score7d - top.score30d, abs=0.0001)
+        assert dict(top.extra_fields) == {}
+
+    @patch.object(SentiSenseClient, "_get")
+    def test_most_mentioned_parse_into_typed_rows(self, mock_get, client):
+        mock_get.return_value = _mock_response(SECTORS)
+        energy = client.get_sentiment_sectors().sectors[0]
+
+        assert isinstance(energy.mostMentioned, list)
+        assert all(isinstance(m, SentimentSectorMostMentioned) for m in energy.mostMentioned)
+        assert [m.ticker for m in energy.mostMentioned] == ["EXMA", "EXMB", "EXMP"]
+        first = energy.mostMentioned[0]
+        assert (first.mentions7d, first.mentionShare) == (785, 0.157)
+        assert (first.score7d, first.score7dLabel) == (41.1, "Strong Bullish")
+        assert dict(first.extra_fields) == {}
+
+    @patch.object(SentiSenseClient, "_get")
+    def test_most_mentioned_score_is_optional(self, mock_get, client):
+        mock_get.return_value = _mock_response(SECTORS)
+        unscored = client.get_sentiment_sectors().sectors[0].mostMentioned[2]
+
+        assert unscored.ticker == "EXMP"
+        assert unscored.score7d is None and unscored.score7dLabel is None
+        assert dict(unscored.extra_fields) == {}
+
+    @patch.object(SentiSenseClient, "_get")
+    def test_empty_lists_stay_empty_lists(self, mock_get, client):
+        mock_get.return_value = _mock_response(SECTORS)
+        staples = client.get_sentiment_sectors().sectors[1]
+
+        assert staples.sector == "Consumer Staples"
+        assert staples.scoreShifts == []
+        assert staples.mostMentioned == []
+
+    @patch.object(SentiSenseClient, "_get")
+    def test_a_snapshot_from_before_the_fields_reads_none(self, mock_get, client):
+        mock_get.return_value = _mock_response(SECTORS)
+        older = client.get_sentiment_sectors().sectors[-1]
+
+        assert "scoreShifts" not in SECTORS["sectors"][-1]
+        assert "mostMentioned" not in SECTORS["sectors"][-1]
+        assert older.scoreShifts is None and older.mostMentioned is None
+
+    @patch.object(SentiSenseClient, "_get")
+    def test_score_shifts_can_hold_one_category_only(self, mock_get, client):
+        mock_get.return_value = _mock_response(SECTORS)
+        health = client.get_sentiment_sectors().sectors[2]
+
+        assert health.sector == "Health Care"
+        assert [s.category for s in health.scoreShifts] == ["improving"]
+        assert [m.mentionShare for m in health.mostMentioned] == [0.1512, 0.12]
 
     def test_omitted_fields_read_none(self):
         row = SentimentSector.from_dict({"sector": "Utilities"})
         assert row.topStock is None and row.bottomStock is None
         assert row.meanScore is None and row.consensusVsMarket is None
+        assert row.scoreShifts is None and row.mostMentioned is None
 
     @pytest.mark.parametrize("body", [{}, {"sectors": []}, {"sectors": None}],
                              ids=["empty", "no-sectors", "null"])
@@ -212,7 +289,11 @@ class TestSectorsParsing:
         body["zzNew"] = 1
         body["sectors"][0]["zzNew"] = 2
         body["sectors"][0]["topStock"]["zzNew"] = 3
+        body["sectors"][0]["scoreShifts"][0]["zzNew"] = 4
+        body["sectors"][0]["mostMentioned"][0]["zzNew"] = 5
         snap = SentimentSectors.from_dict(body)
         assert snap["zzNew"] == 1
         assert snap.sectors[0].get("zzNew") == 2
         assert snap.sectors[0].topStock.zzNew == 3
+        assert snap.sectors[0].scoreShifts[0].zzNew == 4
+        assert snap.sectors[0].mostMentioned[0].get("zzNew") == 5

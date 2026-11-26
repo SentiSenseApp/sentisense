@@ -1760,6 +1760,52 @@ class SentimentStockRef(APIModel):
 
 
 @dataclass
+class SentimentSectorScoreShift(APIModel):
+    """One stock's SentiSense Score shift inside its own sector, from a sector row's ``scoreShifts``.
+
+    ``scoreChange7d`` compares two averages that end on the same day: the 7-day average
+    Score minus the 30-day average Score. It is not the change since a week ago.
+    """
+
+    ticker: Optional[str] = None
+    companyName: Optional[str] = None
+    category: Optional[str] = None
+    """``"improving"`` or ``"deteriorating"``."""
+    score30d: Optional[float] = None
+    """The stock's 30-day average SentiSense Score."""
+    score30dLabel: Optional[str] = None
+    """Band label for ``score30d``."""
+    score7d: Optional[float] = None
+    """The stock's 7-day average SentiSense Score."""
+    score7dLabel: Optional[str] = None
+    """Band label for ``score7d``."""
+    scoreChange7d: Optional[float] = None
+    """``score7d`` minus ``score30d``, in Score points."""
+    mentions7d: Optional[int] = None
+    """Mentions of the stock over the last 7 days."""
+
+
+@dataclass
+class SentimentSectorMostMentioned(APIModel):
+    """One of a sector's most mentioned stocks, from a sector row's ``mostMentioned``.
+
+    A mention count measures attention only and says nothing about direction.
+    """
+
+    ticker: Optional[str] = None
+    companyName: Optional[str] = None
+    mentions7d: Optional[int] = None
+    """Mentions of the stock over the last 7 days."""
+    mentionShare: Optional[float] = None
+    """``mentions7d`` as a share of the sector's ``totalMentions``, from ``0`` to ``1``,
+    rounded down to 4 decimals so a sector's shares never add up past ``1``."""
+    score7d: Optional[float] = None
+    """The stock's 7-day average SentiSense Score. Omitted when the stock has none."""
+    score7dLabel: Optional[str] = None
+    """Band label for ``score7d``. Omitted with it."""
+
+
+@dataclass
 class SentimentSector(APIModel):
     """One GICS sector's news-and-social tone, measured against the market's own tone.
 
@@ -1802,6 +1848,16 @@ class SentimentSector(APIModel):
     """The most bullish member stock."""
     bottomStock: Optional[SentimentStockRef] = None
     """The most bearish member stock."""
+    scoreShifts: Optional[List[SentimentSectorScoreShift]] = None
+    """The sector's own largest SentiSense Score shifts: up to 5 ``"improving"`` stocks,
+    largest first, then up to 5 ``"deteriorating"``, most negative first. Only stocks that
+    clear the movers board's mention floor and carry both averaged Scores appear. An empty
+    list means no stock in the sector qualified that day; ``None`` means the snapshot
+    predates this field."""
+    mostMentioned: Optional[List[SentimentSectorMostMentioned]] = None
+    """Up to 5 of the sector's most mentioned stocks over the last 7 days, most mentioned
+    first. An empty list means no covered stock had a mention; ``None`` means the snapshot
+    predates this field."""
 
     @classmethod
     def from_dict(cls, data: dict) -> "SentimentSector":
@@ -1812,6 +1868,16 @@ class SentimentSector(APIModel):
         for name in ("topStock", "bottomStock"):
             ref = data.get(name)
             kwargs[name] = SentimentStockRef.from_dict(ref) if isinstance(ref, dict) else None
+        for name, item_type in (
+            ("scoreShifts", SentimentSectorScoreShift),
+            ("mostMentioned", SentimentSectorMostMentioned),
+        ):
+            items = data.get(name)
+            kwargs[name] = (
+                [item_type.from_dict(i) for i in items if isinstance(i, dict)]
+                if isinstance(items, list)
+                else None
+            )
         return _with_extra(cls(**kwargs), data)
 
 
