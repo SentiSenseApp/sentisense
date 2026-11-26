@@ -1780,7 +1780,8 @@ class SentimentSectorScoreShift(APIModel):
     score7dLabel: Optional[str] = None
     """Band label for ``score7d``."""
     scoreChange7d: Optional[float] = None
-    """``score7d`` minus ``score30d``, in Score points."""
+    """``score7d`` minus ``score30d``, in Score points, computed before rounding. The two averages and
+    the difference are rounded independently, so the printed fields can differ by 0.0001."""
     mentions7d: Optional[int] = None
     """Mentions of the stock over the last 7 days."""
 
