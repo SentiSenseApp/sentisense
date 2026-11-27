@@ -16,6 +16,7 @@ The client is one flat class with typed results. It retries rate limits, server 
 - [Reading responses](#reading-responses)
 - [What you can call](#what-you-can-call)
 - [Error Handling](#error-handling)
+- [Renamed and removed methods](#renamed-and-removed-methods)
 
 ## Install
 
@@ -415,6 +416,17 @@ except NetworkError as exc:
 | `APIError` | other | Anything else |
 
 All of them inherit from `SentiSenseError` and carry `.status_code`, `.message`, `.code` and `.response`. The client already retried what it could before raising.
+
+## Renamed and removed methods
+
+Older copies of this README, cached by search engines and AI tools, list methods that no longer exist. Use these instead:
+
+| Old method | Use instead | Gone since |
+|------------|-------------|------------|
+| `get_sentiment`, `get_sentiment_by_source`, `get_average_sentiment` | `get_metrics` or `get_metrics_distribution` with `metric_type="sentiment"`, or `get_stock_sentiment(ticker)` for the headline picture | 0.29.0 |
+| `get_mentions`, `get_mention_count`, `get_mention_count_by_source` | `get_metrics` or `get_metrics_distribution` with `metric_type="mentions"` | 0.29.0 |
+| `get_kb_entity`, `get_all_kb_entities` | `get_popular_kb_entities()`, `get_stock_entities(ticker)` or `search_entities(q)` | 0.29.0, 0.30.0 |
+| `get_story` (listed by mistake, never shipped) | `get_story_detail(story_id)` | never existed |
 
 ## Links
 
