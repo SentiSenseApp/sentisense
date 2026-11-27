@@ -6,7 +6,7 @@
 
 The official Python client for the [SentiSense](https://sentisense.ai) API. One client gets you prices and fundamentals, news and social sentiment, the SentiSense Score and Rating, insider and congressional trades, 13F holdings, analyst ratings, earnings, options positioning, ETFs and a screener that mixes all of them.
 
-The client is one flat class with typed results. It retries rate limits and depends only on `requests` (Python 3.8+).
+The client is one flat class with typed results. It retries rate limits, server errors and dropped connections, and depends only on `requests` (Python 3.8+).
 
 ## Contents
 
@@ -64,7 +64,18 @@ client = SentiSenseClient(timeout=30.0, max_retries=3)
 | `api_key` | `SENTISENSE_API_KEY` | Your key, sent as the `X-SentiSense-API-Key` header |
 | `base_url` | `https://app.sentisense.ai` | Change it only to point at another host |
 | `timeout` | `30.0` | Seconds per request |
-| `max_retries` | `3` | Retries for the per-minute 429 and server errors. Set `0` to handle them yourself |
+| `max_retries` | `3` | Retries for the per-minute 429, server errors, dropped connections and timeouts. Set `0` to handle them yourself |
+
+Behind a corporate proxy, set `HTTPS_PROXY`. The client sends through it, as `requests` does by default.
+
+To check a new setup before anything else, `client.health()` makes one request and reports what happened instead of raising:
+
+```python
+status = client.health()
+print(status.ok, status.reachable, status.key_valid, status.latency_ms)
+if not status.ok:
+    print(status.error)   # the DNS, connection, proxy or key problem, in words
+```
 
 ## Reading responses
 
@@ -108,6 +119,7 @@ Each section lists the methods and links to the API docs page that explains ever
 | `get_popular_stocks()` | Popular tickers |
 | `get_popular_stocks_detailed()` | Popular stocks, with names and entity ids |
 | `get_market_status()` | Whether the market is open |
+| `health()` | Whether the API answers and accepts your key, as a `HealthStatus`, without raising |
 
 For a fund, use `get_etf_quote`. `get_stock_quote` accepts a fund ticker but leaves out AUM, NAV and expense ratio. Only the `10Y` and `MAX` charts are dividend-adjusted, so don't compare their closes with a `1Y` chart. [Stocks API docs](https://sentisense.ai/docs/api/stocks/)
 
@@ -380,7 +392,7 @@ Tracker rows keep any column we don't type yet, so `row.get("marketCap")` works.
 ## Error Handling
 
 ```python
-from sentisense import SentiSenseClient, NotFoundError, RateLimitError
+from sentisense import SentiSenseClient, NetworkError, NotFoundError, RateLimitError
 
 try:
     price = client.get_stock_price("AAPL")
@@ -388,6 +400,8 @@ except NotFoundError as exc:
     print("Not covered:", exc.code)
 except RateLimitError as exc:
     print(exc.message)
+except NetworkError as exc:
+    print("Could not reach the API:", exc.code, exc.message)
 ```
 
 | Exception | HTTP Status | When |
@@ -397,6 +411,7 @@ except RateLimitError as exc:
 | `RateLimitError` | 429 | The per-minute limit (`.retry_after`) or the monthly allowance (`.code == "quota_exceeded"`) |
 | `DeepHistoryUnavailable` | 202 | A `10Y` or `MAX` chart is still being built. Try again shortly |
 | `TemporarilyUnavailable` | 503 | The server asked for a longer wait than the client allows |
+| `NetworkError` | none | No response arrived: DNS, a refused or dropped connection, a proxy, TLS, or a timeout. `.code` names it (`"timeout"`, `"proxy_error"`, `"ENOTFOUND"`, `"ECONNREFUSED"`) and `__cause__` is the original `requests` error |
 | `APIError` | other | Anything else |
 
 All of them inherit from `SentiSenseError` and carry `.status_code`, `.message`, `.code` and `.response`. The client already retried what it could before raising.

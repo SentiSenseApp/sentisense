@@ -19,6 +19,7 @@ from sentisense.exceptions import (
     APIError,
     AuthenticationError,
     DeepHistoryUnavailable,
+    NetworkError,
     NotFoundError,
     RateLimitError,
     SentiSenseError,
@@ -181,6 +182,7 @@ class TestReadmeExceptionTable:
             NotFoundError,
             RateLimitError,
             DeepHistoryUnavailable,
+            NetworkError,
             APIError,
         ):
             assert "`%s`" % exc.__name__ in section, "%s is missing" % exc.__name__

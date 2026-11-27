@@ -91,6 +91,27 @@ class APIError(SentiSenseError):
     """Raised on other non-2xx responses."""
 
 
+class NetworkError(SentiSenseError, requests.exceptions.ConnectionError):
+    """Raised when a request got no HTTP response at all.
+
+    A DNS failure, a refused or dropped connection, a proxy that refused the tunnel, a TLS
+    failure, or no answer within the client's ``timeout``. The client retries these up to
+    ``max_retries`` times with backoff, as it does a server error, before raising.
+
+    ``status_code`` is ``None``, because no response arrived. ``code`` names the failure:
+    ``"timeout"`` when no response arrived within ``timeout``, ``"proxy_error"`` when a proxy
+    refused or could not open the connection, ``"ssl_error"`` for a TLS failure, the system
+    error name when there is one (``"ENOTFOUND"`` for a DNS failure, ``"ECONNREFUSED"``,
+    ``"ECONNRESET"``), and ``"network_error"`` otherwise. ``message`` carries the underlying
+    reason, and the original ``requests`` exception is kept as ``__cause__``.
+
+    It is also a ``requests.exceptions.ConnectionError``, so a handler written for the raw
+    ``requests`` errors this client used to let through (``except requests.ConnectionError``
+    or ``except requests.RequestException``) still catches it. A timeout used to arrive as
+    ``requests.exceptions.Timeout``; catch ``NetworkError`` and check ``code == "timeout"``.
+    """
+
+
 def _raise_for_status(response: requests.Response) -> None:
     """Raise a typed SentiSenseError for non-2xx responses."""
     if response.ok:

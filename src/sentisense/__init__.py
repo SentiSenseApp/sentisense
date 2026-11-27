@@ -1,12 +1,13 @@
 """SentiSense: the official Python SDK for the SentiSense market intelligence API."""
 
 from sentisense.__about__ import __version__
-from sentisense.client import SentiSenseClient
+from sentisense.client import HealthStatus, SentiSenseClient
 from sentisense.exceptions import (
     APIError,
     AuthenticationError,
     NotFoundError,
     DeepHistoryUnavailable,
+    NetworkError,
     RateLimitError,
     SentiSenseError,
     TemporarilyUnavailable,
@@ -242,6 +243,7 @@ __all__ = [
     "APIError",
     "AssetMetadata",
     "AuthenticationError",
+    "NetworkError",
     "CalendarListing",
     "CalendarListResponse",
     "CalendarMeta",
@@ -294,6 +296,7 @@ __all__ = [
     "FundamentalsLineSource",
     "FundamentalsPeriod",
     "FundamentalsStatement",
+    "HealthStatus",
     "HeadlineScore",
     "HeadlineScoreCounts",
     "HeadlineScoreLevel",

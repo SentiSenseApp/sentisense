@@ -1,11 +1,15 @@
 """SentiSense API client."""
 
+import errno
 import math
 import os
 import random
+import re
+import socket
 import time
+from dataclasses import dataclass
 from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence, Type, TypeVar, Union
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import requests
 
@@ -13,6 +17,7 @@ from sentisense.__about__ import __version__
 from sentisense.exceptions import (
     AuthenticationError,
     DeepHistoryUnavailable,
+    NetworkError,
     SentiSenseError,
     TemporarilyUnavailable,
     _raise_for_status,
@@ -144,6 +149,107 @@ _RETRY_AFTER_STATUSES = frozenset({429, 503})
 _QUOTA_EXCEEDED_CODE = "quota_exceeded"
 
 
+# Failures where no HTTP response arrived and a later attempt can succeed: DNS, refused or
+# dropped connections, proxies, TLS handshakes, timeouts, and a body cut off mid-read.
+_RETRYABLE_NETWORK_ERRORS = (
+    requests.exceptions.ConnectionError,
+    requests.exceptions.Timeout,
+    requests.exceptions.ChunkedEncodingError,
+)
+
+# The connection or pool urllib3 names at the start of its messages, in each spelling its
+# versions use: "HTTPSConnectionPool(host='...', port=443): ", "HTTPSConnection(host='...',
+# port=443): " and "<urllib3.connection.HTTPSConnection object at 0x...>: ".
+_POOL_PREFIX = re.compile(
+    r"^(?:<[\w.]*Connection(?:Pool)?(?: object)?(?: at 0x[0-9a-fA-F]+)?>"
+    r"|[\w.]*Connection(?:Pool)?\([^)]*\))(?: at 0x[0-9a-fA-F]+>)?:?\s*"
+)
+
+
+def _network_code(exc: BaseException) -> str:
+    """A short name for a failure that got no response; see :class:`NetworkError`.
+
+    The same vocabulary as the Node SDK: ``"timeout"``, ``"proxy_error"``, ``"ssl_error"``,
+    the system error name (``"ENOTFOUND"`` for a DNS failure, ``"ECONNREFUSED"``,
+    ``"ECONNRESET"``), else ``"network_error"``.
+    """
+    if isinstance(exc, requests.exceptions.Timeout):
+        return "timeout"
+    if isinstance(exc, requests.exceptions.ProxyError):
+        return "proxy_error"
+    if isinstance(exc, requests.exceptions.SSLError):
+        return "ssl_error"
+    for cause in _exception_chain(exc):
+        if isinstance(cause, socket.gaierror):
+            return "ENOTFOUND"
+        if isinstance(cause, OSError) and isinstance(cause.errno, int):
+            name = errno.errorcode.get(cause.errno)
+            if name:
+                # Windows names socket errors WSAECONNREFUSED and so on.
+                name = name[3:] if name.startswith("WSAE") else name
+                return "timeout" if name == "ETIMEDOUT" else name
+    return "network_error"
+
+
+def _exception_chain(exc: BaseException) -> List[BaseException]:
+    """``exc`` and the exceptions behind it, outermost first, as requests and urllib3 nest them."""
+    chain: List[BaseException] = []
+    pending: List[BaseException] = [exc]
+    while pending and len(chain) < 12:
+        current = pending.pop(0)
+        if any(current is seen for seen in chain):
+            continue
+        chain.append(current)
+        inner = [getattr(current, "reason", None), getattr(current, "original_error", None)]
+        inner.extend(current.args)
+        inner.extend([current.__cause__, current.__context__])
+        pending.extend(e for e in inner if isinstance(e, BaseException))
+    return chain
+
+
+def _network_reason(exc: BaseException) -> str:
+    """The underlying reason for a failed request, without urllib3's pool and retry wrapping.
+
+    ``requests`` wraps urllib3's error in a ``MaxRetryError`` whose text repeats the host and
+    URL; the useful part is the error it names as the reason ("Failed to resolve ...",
+    "Connection refused", "Tunnel connection failed: 403 Forbidden").
+    """
+    node: BaseException = exc
+    for _ in range(3):
+        inner = getattr(node, "reason", None)
+        if not isinstance(inner, BaseException) and node.args and isinstance(node.args[0], BaseException):
+            inner = node.args[0]
+        if not isinstance(inner, BaseException):
+            break
+        node = inner
+    parts = []
+    for arg in node.args:
+        if isinstance(arg, (str, BaseException)):
+            text = _POOL_PREFIX.sub("", str(arg)).strip()
+            if text and text not in parts:
+                parts.append(text)
+    reason = ": ".join(part.rstrip(".") if i < len(parts) - 1 else part for i, part in enumerate(parts))
+    return reason or str(exc) or type(exc).__name__
+
+
+def _wrap_request_exception(exc: Exception, url: str, attempts: int) -> SentiSenseError:
+    """The SentiSense error to raise for a ``requests`` exception, with the reason in its message."""
+    host = urlsplit(url).netloc or url
+    if isinstance(exc, _RETRYABLE_NETWORK_ERRORS):
+        code = _network_code(exc)
+        lead = "Timed out waiting for" if code == "timeout" else "Could not reach"
+        message = f"{lead} {host}: {_network_reason(exc)}"
+        if attempts > 1:
+            message += f" (gave up after {attempts} attempts)"
+        error = NetworkError(message, code=code)
+        # Kept for handlers written for the raw requests error, which carried it.
+        error.request = getattr(exc, "request", None)
+        return error
+    # Not a network failure (an invalid URL or header, too many redirects). Only health()
+    # wraps these, so it can report them instead of raising.
+    return SentiSenseError(f"Request to {host} failed: {exc}")
+
+
 def _tracker_filter_param(value: Union[str, Mapping[str, str]]) -> str:
     """Serialize a tracker filter to the wire form ``key:value,key:value``.
 
@@ -213,6 +319,33 @@ def _retry_after_seconds(
     return floored if max_wait is None else min(floored, max_wait)
 
 
+@dataclass(frozen=True)
+class HealthStatus:
+    """What :meth:`SentiSenseClient.health` found: whether the API answered and took the key.
+
+    Built by the client, not parsed from a response. ``ok`` is ``True`` only when the API
+    answered and accepted the key.
+    """
+
+    ok: bool
+    """The API answered and accepted the key."""
+    reachable: bool
+    """An HTTP response arrived, whatever its status. ``False`` means the request never got
+    one: see ``error`` for the reason (DNS, refused connection, proxy, TLS or timeout)."""
+    key_valid: Optional[bool]
+    """``True`` when the API accepted the key, ``False`` when it refused it (401 or 403), and
+    ``None`` when the response says nothing about the key: no response, a 429, or a server
+    error."""
+    status_code: Optional[int]
+    """The HTTP status of the response, or ``None`` when none arrived."""
+    latency_ms: int
+    """Milliseconds from sending the request to the response or the failure."""
+    error: Optional[SentiSenseError] = None
+    """The error the same request would have raised from any other method, such as a
+    :class:`~sentisense.exceptions.NetworkError` or an
+    :class:`~sentisense.exceptions.AuthenticationError`; ``None`` when ``ok``."""
+
+
 class SentiSenseClient:
     """Official Python client for the SentiSense market intelligence API.
 
@@ -262,7 +395,18 @@ class SentiSenseClient:
         kwargs.setdefault("timeout", self.timeout)
         url = self._url(path)
         for attempt in range(self.max_retries + 1):
-            resp = getattr(self.session, method)(url, **kwargs)
+            try:
+                resp = getattr(self.session, method)(url, **kwargs)
+            except _RETRYABLE_NETWORK_ERRORS as exc:
+                # No response arrived (DNS, refused or dropped connection, proxy, TLS,
+                # timeout). Retry with the same backoff as a server error, then raise it as
+                # a NetworkError, which ``except SentiSenseError`` catches. Other requests
+                # errors (an invalid URL or header) are configuration mistakes that retrying
+                # cannot fix, and propagate unchanged as before.
+                if attempt < self.max_retries:
+                    time.sleep(min(1.0 * (2 ** attempt), 60.0) + random.random())
+                    continue
+                raise _wrap_request_exception(exc, url, attempt + 1) from exc
             if resp.ok:
                 return resp
             if _is_quota_exceeded(resp):
@@ -740,6 +884,83 @@ class SentiSenseClient:
     def get_market_status(self) -> MarketStatus:
         """Get current market status (open/closed)."""
         return self._parse(self._get("/api/v1/stocks/market-status").json(), MarketStatus)
+
+    def health(self) -> HealthStatus:
+        """Check that the API answers and accepts this client's key, without raising.
+
+        Sends one request, with no retries, to ``GET /api/v1``, the API's key check, using
+        this client's key, base URL, proxy settings and timeout, and reports what happened
+        instead of raising::
+
+            status = client.health()
+            if not status.ok:
+                print(status.error)
+
+        ``reachable`` says whether any HTTP response arrived, ``key_valid`` whether the key
+        was accepted (``None`` when the response says nothing about it), and ``error`` holds
+        the exception any other method would have raised, such as a :class:`NetworkError`
+        carrying the DNS, connection, proxy or TLS reason. The call does not count toward the
+        monthly allowance; the per-minute limit still applies.
+        """
+        url = self._url("/api/v1")
+        started = time.monotonic()
+
+        def elapsed_ms() -> int:
+            return int(round((time.monotonic() - started) * 1000))
+
+        try:
+            resp = self.session.get(url, timeout=self.timeout)
+        except Exception as exc:  # noqa: BLE001 - health() reports every failure, never raises
+            if isinstance(exc, requests.exceptions.RequestException):
+                error = _wrap_request_exception(exc, url, attempts=1)
+            else:
+                # Raised before any request was sent, such as a CA bundle path that does
+                # not exist (REQUESTS_CA_BUNDLE).
+                error = SentiSenseError(f"Request to {urlsplit(url).netloc} failed: {exc}")
+            error.__cause__ = exc
+            # A redirect loop is the one request failure that did get responses.
+            last = getattr(exc, "response", None)
+            return HealthStatus(
+                ok=False, reachable=last is not None, key_valid=None,
+                status_code=getattr(last, "status_code", None),
+                latency_ms=elapsed_ms(), error=error,
+            )
+        latency_ms = elapsed_ms()
+        if resp.ok:
+            try:
+                resp.json()
+            except ValueError as exc:
+                # A 2xx that is not the API's JSON: a captive portal, a proxy page, or a
+                # base_url that points at some other site.
+                bad_body = SentiSenseError(
+                    f"{urlsplit(url).netloc} answered {resp.status_code} with a body that is "
+                    "not the API's JSON; check base_url and any proxy",
+                    status_code=resp.status_code,
+                    response=resp,
+                )
+                bad_body.__cause__ = exc
+                return HealthStatus(
+                    ok=False, reachable=True, key_valid=None, status_code=resp.status_code,
+                    latency_ms=latency_ms, error=bad_body,
+                )
+            return HealthStatus(
+                ok=True, reachable=True, key_valid=True, status_code=resp.status_code,
+                latency_ms=latency_ms,
+            )
+        try:
+            _raise_for_status(resp)
+        except SentiSenseError as exc:
+            failure: Optional[SentiSenseError] = exc
+        else:  # pragma: no cover - a non-2xx response always raises
+            failure = None
+        return HealthStatus(
+            ok=False,
+            reachable=True,
+            key_valid=False if isinstance(failure, AuthenticationError) else None,
+            status_code=resp.status_code,
+            latency_ms=latency_ms,
+            error=failure,
+        )
 
     def get_fundamentals(
         self,
