@@ -26,6 +26,7 @@ from typing import (
     Optional,
     TypedDict,
     TypeVar,
+    Union,
 )
 
 T = TypeVar("T")
@@ -166,6 +167,30 @@ class InstitutionMatchTotals(TypedDict, total=False):
     estimatedFlowUsd: int
 
 
+class InstitutionFilerRef(TypedDict, total=False):
+    """Another 13F filer named on an institution detail, in ``successor`` and ``predecessors``."""
+
+    filerCik: Optional[str]
+    displayName: Optional[str]
+    urlSlug: Optional[str]
+
+
+class InstitutionOptionPosition(TypedDict, total=False):
+    """One long put or call leg in an institution detail's ``optionPositions``.
+
+    One row per ticker and side, so a filer holding both a put and a call on the same
+    underlying has two rows. ``valueUsd`` is the notional exposure as disclosed, not
+    premium paid; it is left out of ``totalValueUsd`` and of every ``portfolioWeight``.
+    """
+
+    ticker: str  # The underlying.
+    companyName: str  # Issuer name as disclosed on the filing.
+    putCall: str  # PUT or CALL.
+    valueUsd: int  # Notional exposure in USD.
+    shares: int  # Underlying shares the contracts represent.
+    changeType: str  # NEW, INCREASED, DECREASED or UNCHANGED vs the prior quarter's same leg.
+
+
 class InstitutionDetail(TypedDict, total=False):
     """Optional wire keys for the dictionary in an institution detail's ``data``.
 
@@ -173,8 +198,11 @@ class InstitutionDetail(TypedDict, total=False):
     full portfolio, even when ``holdings`` is paged or truncated. ``priorTotalValueUsd``
     and ``priorPositionsHeld`` describe the comparison filing and are present only
     when ``comparisonStatus`` is ``AVAILABLE``; ``matchTotals`` is present only on a
-    filtered page. These types are opt-in annotations; the client's return
-    signature stays unchanged.
+    filtered page. ``successor`` is present only when another filer now reports this
+    filer's 13F book, and ``predecessors`` only when this filer took over others' books.
+    ``optionPositions`` is PRO only and absent when the filer disclosed no option legs.
+    :meth:`SentiSenseClient.get_institution_detail` returns this dictionary as its
+    result's ``data``.
     """
 
     filerCik: Optional[str]
@@ -191,17 +219,843 @@ class InstitutionDetail(TypedDict, total=False):
     soldOutPositions: int
     comparisonStatus: Optional[str]
     comparisonReportDate: Optional[str]  # ISO calendar day, YYYY-MM-DD.
+    successor: InstitutionFilerRef
+    predecessors: List[InstitutionFilerRef]
     multiCikRollup: Optional[bool]
     childCikCount: Optional[int]
     childCiks: Optional[List[str]]
     holdings: Optional[List[InstitutionHolding]]
-    optionPositions: List[Dict[str, Any]]
+    optionPositions: List[InstitutionOptionPosition]
     returnedCount: int
     offset: int
     positionsHeld: int
     priorTotalValueUsd: int
     priorPositionsHeld: int
     matchTotals: InstitutionMatchTotals
+
+
+# ── Typed dictionary returns ────────────────────────────────
+#
+# Plain dictionaries at runtime: the client returns the parsed JSON unchanged, and these
+# TypedDicts name its wire keys for a type checker. Keys the API sends but a type does not
+# declare are still in the dictionary; read them with ``.get()``.
+
+
+class StockProfileShareClass(TypedDict, total=False):
+    """One separately listed share class, in a profile's ``shareClasses``."""
+
+    ticker: str  # The class's ticker, e.g. "BRK.A".
+    primary: bool  # True for the primary class, which is always listed first.
+
+
+class StockProfile(TypedDict, total=False):
+    """A company profile, from :meth:`SentiSenseClient.get_stock_profile`.
+
+    A field with no value is omitted rather than sent as ``None``, so read optional
+    fields with ``.get()``. ``listingStatus`` (``"DELISTED"`` or
+    ``"PENDING_DELISTING"``), ``delistedDate`` and ``delistingReason`` are present only
+    for a symbol that has stopped trading or is scheduled to. ``shareClasses`` is
+    present only for a company with several listed classes, primary first. The
+    ``etf*`` fields and ``imageUrl`` are present only for a tracked ETF, where ``kind``
+    is ``"ETF"`` and ``ceo`` and ``sector`` are absent.
+    """
+
+    ticker: str
+    name: str
+    kind: str  # STOCK or ETF.
+    description: str
+    ceo: str
+    sector: str  # GICS sector name.
+    industry: str  # SIC description, upper case as filed.
+    country: str  # Country of the market the symbol trades in, not the headquarters.
+    homepageUrl: str
+    employees: int
+    ipoDate: str  # ISO calendar day, YYYY-MM-DD: first listing date the provider records.
+    marketCap: float  # US dollars, stamped against a recent close.
+    currency: str  # Trading currency, lower-case ISO 4217 code ("usd").
+    primaryExchange: str  # ISO 10383 market identifier code, e.g. "XNAS".
+    logoUrl: str
+    iconUrl: str
+    lastUpdated: int  # Epoch seconds: when SentiSense last fetched the profile.
+    listingStatus: str  # DELISTED or PENDING_DELISTING.
+    delistedDate: str  # ISO calendar day, YYYY-MM-DD.
+    delistingReason: str  # acquired, take_private, bankruptcy, exchange_rule or merged.
+    shareClasses: List[StockProfileShareClass]
+    etfIssuer: str
+    etfTrackedIndex: str
+    etfAssetClass: str  # Equity, Bond or Commodity.
+    etfAum: int  # Whole US dollars.
+    etfExchange: str
+    etfHoldingsAsOfDate: str  # ISO calendar day, YYYY-MM-DD.
+    imageUrl: Optional[str]
+
+
+class SentimentSourceTone(TypedDict, total=False):
+    """Per-source tone in a stock sentiment's ``bySource``, loudest source first.
+
+    ``mentionShare`` is a whole-number percent of the stock's mentions, rounded per
+    source, so the list sums to about 100 rather than exactly 100. ``value`` is the
+    exact polarity in [-1, 1].
+    """
+
+    source: str  # News, Reddit, X, YouTube or Substack.
+    direction: str  # Bullish, Neutral or Bearish.
+    mentionShare: int  # Whole-number percent, not a fraction.
+    value: float  # Polarity in [-1, 1].
+
+
+class SentimentDriver(TypedDict, total=False):
+    """A news story moving a stock's sentiment, in ``drivers``."""
+
+    title: str
+    tone: float  # Tone of this driver in [-1, 1].
+
+
+class SentimentRelatedTicker(TypedDict, total=False):
+    """A curated peer ticker, in a stock sentiment's ``relatedTickers``."""
+
+    ticker: str
+    name: str
+
+
+class SentimentFaqItem(TypedDict, total=False):
+    """A question and answer pair, in a stock sentiment's ``faq``."""
+
+    question: str
+    answer: str
+
+
+class StockSentiment(TypedDict, total=False):
+    """The headline sentiment picture, the ``data`` of :meth:`SentiSenseClient.get_stock_sentiment`.
+
+    ``sentisenseScore`` and ``latestDirection`` are today's reading and are ``None``
+    until the day's first reading lands, never a Score of zero; the 30-day fields
+    (``sentisenseScoreAvg30d``, ``scoreLabel``, ``direction``) are always present.
+    ``socialDominance`` is a fraction (``0.021`` means 2.1%), unlike ``mentionShare``.
+    The two thin-sample flags are absent when sample metadata is unavailable.
+    """
+
+    ticker: str
+    companyName: str
+    asOf: str  # ISO calendar day, YYYY-MM-DD.
+    sentisenseScore: Optional[float]
+    sentisenseScoreAvg30d: float
+    sentisenseScoreThinSample: bool  # Fewer than 10 directional mentions today.
+    sentisenseScoreAvg30dThinSample: bool  # Fewer than 20 directional mentions in 30 days.
+    sentisenseScoreDelta30d: float
+    scoreLabel: str  # Seven-band label of the 30-day average.
+    direction: str  # Bullish, Neutral or Bearish, from the 30-day average.
+    latestDirection: Optional[str]
+    trend: str  # UP, DOWN or FLAT.
+    scoreSparkline: List[float]  # Daily Score series.
+    mentions: Optional[int]  # Latest New York daily bucket with data.
+    mentionsAvg30d: float
+    socialDominance: float  # Fraction, not a percent.
+    bySource: List[SentimentSourceTone]
+    relatedTickers: List[SentimentRelatedTicker]
+    drivers: List[SentimentDriver]
+    narrative: str
+    faq: List[SentimentFaqItem]
+
+
+class StockEntity(TypedDict, total=False):
+    """A tracked entity related to a stock, from :meth:`SentiSenseClient.get_stock_entities`.
+
+    Address the entity by ``urlSlug``, the handle the metric and document endpoints
+    take, and label it with ``displayName``. ``id`` is deprecated: it is not a stable
+    public identifier.
+    """
+
+    id: str  # Deprecated: use urlSlug.
+    displayName: str
+    type: str  # PERSON, PRODUCT, ORGANIZATION, ...
+    relatedStock: Optional[str]  # The ticker you queried.
+    urlSlug: Optional[str]
+    title: Optional[str]  # A person's role, e.g. "CEO".
+    category: Optional[str]  # A product's category.
+    appId: Optional[str]  # App Store id when the product has a tracked companion app.
+
+
+class AISummarySection(TypedDict, total=False):
+    """One section of an AI research report, in ``sections``."""
+
+    content: str  # Markdown.
+    directives: List[Dict[str, Any]]
+
+
+class AISummary(TypedDict, total=False):
+    """The AI research report, from :meth:`SentiSenseClient.get_stock_ai_summary`.
+
+    Only ``status == "READY"`` carries report content. Without content, ``sections``,
+    ``sectionOrder``, ``moatRating`` and ``aiDisruptionRisk`` are omitted, and
+    ``companyName`` and ``version`` can be too. ``reportType`` is ``"SUMMARY"`` for
+    ``depth="basic"`` and ``"FULL"`` for ``depth="deep"``; ``moatRating`` and
+    ``aiDisruptionRisk`` are present on the deep report only.
+    """
+
+    ticker: str
+    companyName: str
+    status: str  # READY, DRAFT, NOT_AVAILABLE or ERROR.
+    statusReason: Optional[str]  # Present on every status other than READY.
+    reportType: str  # SUMMARY or FULL.
+    version: int  # Report date encoded as yymmdd, e.g. 260520.
+    lastUpdated: int  # Epoch milliseconds.
+    sections: Dict[str, AISummarySection]
+    sectionOrder: List[str]
+    moatRating: Optional[int]  # 0 to 10; None when not assessed.
+    aiDisruptionRisk: Optional[str]  # Low, Medium, High or Critical; None when not assessed.
+
+
+class ChartDataPoint(TypedDict, total=False):
+    """One OHLCV bar from :meth:`SentiSenseClient.get_stock_chart`, oldest first.
+
+    Every bar is restated to the stock's current share count (``adjusted`` is always
+    ``True``), which matters most for ``volume`` on a stock that has split.
+    """
+
+    timestamp: int  # Epoch milliseconds.
+    date: str  # Display string; the format varies by timeframe.
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: int
+    session: Optional[str]  # pre, regular or post on intraday bars; None on daily and longer bars.
+    adjusted: bool
+
+
+class TtmFundamentals(TypedDict, total=False):
+    """The trailing-twelve-month snapshot from :meth:`SentiSenseClient.get_current_fundamentals`.
+
+    A different shape from the per-period statement :meth:`SentiSenseClient.get_fundamentals`
+    returns. ``available`` is ``False`` when there is not enough filed history, and
+    ``reason`` then says why. ``reportedCurrency`` names the currency of ``epsTTM`` and
+    ``revenueTTM`` (``currentPrice`` stays in US dollars) and is absent when unknown.
+    """
+
+    ticker: str
+    currentPrice: Optional[float]
+    peTTM: Optional[float]
+    psTTM: Optional[float]
+    epsTTM: Optional[float]
+    revenueTTM: Optional[float]
+    quartersIncluded: Optional[int]
+    reportedCurrency: str
+    fetchedAt: int  # Epoch seconds.
+    available: bool
+    reason: Optional[str]
+
+
+class HistoricalRevenuePoint(TypedDict, total=False):
+    """One fiscal period in a historical revenue result's ``dataPoints``.
+
+    Amounts are in ``reportedCurrency``, which is absent when unknown (never implicitly
+    USD). ``grossProfit`` is ``None`` for a period whose cost of revenue fails the
+    consistency check.
+    """
+
+    fiscalPeriod: Optional[str]
+    fiscalYear: Optional[str]
+    endDate: Optional[str]  # ISO calendar day, YYYY-MM-DD.
+    filingDate: Optional[str]  # ISO calendar day, YYYY-MM-DD.
+    revenue: Optional[float]
+    grossProfit: Optional[float]
+    operatingIncome: Optional[float]
+    netIncome: Optional[float]
+    eps: Optional[float]
+    reportedCurrency: str
+
+
+class HistoricalRevenue(TypedDict, total=False):
+    """The income-statement series from :meth:`SentiSenseClient.get_historical_revenue`.
+
+    Recent periods only (roughly the last three to four years); use
+    :meth:`SentiSenseClient.get_fundamentals_history` for longer history. ``count`` is
+    the length of ``dataPoints``; when there is no data, ``dataPoints`` is empty and
+    ``reason`` says so.
+    """
+
+    ticker: str
+    timeframe: str  # quarterly or annual.
+    count: int
+    reason: Optional[str]
+    dataPoints: List[HistoricalRevenuePoint]
+
+
+class ShortInterestDataPoint(TypedDict, total=False):
+    """One settlement date in a short interest result's ``dataPoints``, newest first."""
+
+    shortInterest: Optional[int]  # Shares sold short and not yet covered.
+    daysToCover: Optional[float]  # shortInterest divided by avgDailyVolume, in days.
+    avgDailyVolume: Optional[int]  # Shares.
+    settlementDate: Optional[str]  # ISO calendar day, YYYY-MM-DD.
+
+
+class ShortInterest(TypedDict, total=False):
+    """Short interest history from :meth:`SentiSenseClient.get_short_interest`.
+
+    An unknown ticker returns an empty ``dataPoints`` and ``count`` 0, not an error.
+    """
+
+    ticker: str
+    count: int  # Number of entries in dataPoints.
+    dataPoints: List[ShortInterestDataPoint]
+
+
+class FloatInfo(TypedDict, total=False):
+    """Free float from :meth:`SentiSenseClient.get_float`.
+
+    An unknown ticker returns every field other than ``ticker`` as ``None``.
+    ``freeFloat`` 0 means the symbol has no free float, as for funds such as SPY.
+    """
+
+    ticker: str
+    freeFloat: Optional[int]  # Shares.
+    freeFloatPercent: Optional[float]  # Percentage points: 92.1 means 92.1%.
+    effectiveDate: Optional[str]  # "YYYY-MM-DD" or "YYYY-MM-DD HH:mm:ss", by data source.
+
+
+class ShortVolumeDataPoint(TypedDict, total=False):
+    """One trading day in a short volume result's ``dataPoints``, newest first."""
+
+    shortVolume: Optional[int]  # Shares sold short that day on the reporting venues.
+    totalVolume: Optional[int]  # Shares traded on the same venues, not consolidated volume.
+    shortVolumeRatio: Optional[float]  # Percentage points: 41.04 means 41.04%.
+    date: Optional[str]  # ISO calendar day, YYYY-MM-DD.
+
+
+class ShortVolume(TypedDict, total=False):
+    """Daily short volume from :meth:`SentiSenseClient.get_short_volume`.
+
+    An unknown ticker returns an empty ``dataPoints`` and ``count`` 0, not an error.
+    """
+
+    ticker: str
+    count: int  # Number of entries in dataPoints.
+    dataPoints: List[ShortVolumeDataPoint]
+
+
+class ActivistPosition(TypedDict, total=False):
+    """One NEW or INCREASED stake by an activist filer.
+
+    Rows of :meth:`SentiSenseClient.get_activist_positions`.
+    """
+
+    filerCik: str
+    filerName: str
+    ticker: str
+    companyName: str
+    shares: int
+    valueUsd: int
+    changeType: str  # NEW or INCREASED.
+    sharesChange: int
+    sharesChangePct: float  # 0 for a new position.
+    filedDate: str  # Date the 13F was filed.
+    reportDate: str  # Reporting quarter date.
+
+
+class InstitutionSummary(TypedDict, total=False):
+    """One institution in :meth:`SentiSenseClient.list_institutions`, rolled up by parent filer."""
+
+    cik: str
+    urlSlug: str  # Pass to get_institution_detail.
+    displayName: str
+    filerCategory: Optional[str]  # None when unclassified.
+    totalValueUsd: int  # AUM in USD for the quarter, across the filer group.
+    holdingsCount: int  # Distinct equity tickers held this quarter.
+    multiCikRollup: bool
+    childCikCount: int  # 0 when not a rollup.
+
+
+class InstitutionList(TypedDict, total=False):
+    """The page :meth:`SentiSenseClient.list_institutions` returns."""
+
+    quarter: str  # Quarter of the AUM snapshot, e.g. "2026Q1".
+    totalCount: int  # Institutions matching the filters, before paging.
+    offset: int
+    limit: int
+    institutions: List[InstitutionSummary]
+
+
+class PoliticianDirectoryEntry(TypedDict, total=False):
+    """One member in :meth:`SentiSenseClient.get_politician_directory`: identity, no trade data."""
+
+    urlSlug: str
+    displayName: str
+    chamber: str  # SENATE or HOUSE.
+    party: str
+    state: str  # Two-letter state code.
+    bioguideId: str
+    imageUrl: Optional[str]
+    former: bool  # True for a member who has left Congress.
+    servedUntil: Optional[str]  # Year the member left, e.g. "2021"; None for a sitting member.
+
+
+class PoliticianDirectory(TypedDict, total=False):
+    """The page :meth:`SentiSenseClient.get_politician_directory` returns."""
+
+    totalCount: int  # Members matching the filter, before paging.
+    members: List[PoliticianDirectoryEntry]
+
+
+class AnalystConsensus(TypedDict, total=False):
+    """The consensus, the ``data`` of :meth:`SentiSenseClient.get_analyst_consensus`.
+
+    The five rating counts are PRO only and 0 in the free preview; ``targetMedian`` and
+    ``recommendationMean`` are ``None`` there. ``numberOfAnalysts`` counts the analysts
+    who published a price target, a separate group from the five rating counts.
+    ``recommendationMean`` runs 1.0 to 5.0, lower is more bullish. ``consensusLabel`` is
+    ``None`` whenever ``recommendationMean`` is.
+    """
+
+    ticker: str
+    companyName: Optional[str]
+    currentPrice: Optional[float]  # Reference price captured with the snapshot, not the live quote.
+    targetLow: Optional[float]
+    targetMean: Optional[float]
+    targetHigh: Optional[float]
+    targetMedian: Optional[float]
+    numberOfAnalysts: int
+    upsidePercent: Optional[float]  # Percent, from currentPrice to targetMean.
+    consensusLabel: Optional[str]  # STRONG_BUY, BUY, HOLD, SELL or STRONG_SELL.
+    recommendationMean: Optional[float]
+    strongBuy: int
+    buy: int
+    hold: int
+    sell: int
+    strongSell: int
+    updatedAt: Optional[str]  # ISO-8601 UTC instant, whole seconds.
+    updatedAtEpoch: Optional[int]  # Epoch seconds.
+
+
+class AnalystConsensusHistoryPoint(TypedDict, total=False):
+    """One daily observation of the consensus, in a consensus history's ``history``.
+
+    ``targetMedian``, ``recommendationMean`` and the five rating counts are ``None`` in
+    the free preview. ``countsObserved`` is ``False`` when the panel did not come back
+    that day and the counts are carried forward.
+    """
+
+    snapshotDate: str  # ISO calendar day, YYYY-MM-DD, America/New_York.
+    observedAt: str  # ISO-8601 UTC instant, whole seconds.
+    observedAtEpoch: int  # Epoch seconds.
+    source: str
+    countsObserved: bool
+    currentPrice: Optional[float]
+    targetLow: Optional[float]
+    targetMean: Optional[float]
+    targetMedian: Optional[float]
+    targetHigh: Optional[float]
+    numberOfAnalysts: int
+    upsidePercent: Optional[float]
+    recommendationMean: Optional[float]
+    strongBuy: Optional[int]
+    buy: Optional[int]
+    hold: Optional[int]
+    sell: Optional[int]
+    strongSell: Optional[int]
+    consensusLabel: Optional[str]
+
+
+#: The consensus history, the ``data`` of :meth:`SentiSenseClient.get_analyst_consensus_history`.
+#: ``from`` and ``to`` (ISO ``YYYY-MM-DD``) are the inclusive window served, and are Python
+#: keywords, so read them as ``data["from"]`` and ``data["to"]``. ``count`` is the number of
+#: rows in ``history``, which is ordered by ``snapshotDate`` ascending.
+AnalystConsensusHistory = TypedDict(
+    "AnalystConsensusHistory",
+    {
+        "ticker": str,
+        "from": str,
+        "to": str,
+        "count": int,
+        "history": List[AnalystConsensusHistoryPoint],
+    },
+    total=False,
+)
+
+
+class AnalystCalledItCall(TypedDict, total=False):
+    """One same-direction price target revision recorded for a move, in ``calls``."""
+
+    firm: str
+    analystName: Optional[str]  # None when the publisher named nobody.
+    attribution: str  # firm or analyst.
+    priceTarget: Optional[float]
+    priorPriceTarget: Optional[float]
+    publishedOn: str  # ISO calendar day, YYYY-MM-DD.
+    daysBeforeMove: int  # Calendar days from publication to the start of the move.
+
+
+class AnalystCalledItMove(TypedDict, total=False):
+    """A move of 20% or more over five sessions and the calls recorded before it."""
+
+    insightId: str
+    generatedAt: int  # Epoch seconds.
+    moveStartDate: str  # ISO calendar day, YYYY-MM-DD.
+    moveEndDate: str  # ISO calendar day, YYYY-MM-DD.
+    movePct: float  # Signed percent.
+    moveWindowSessions: int
+    lookbackDays: int
+    coveringFirms: int
+    revisedWithMove: int
+    revisedAgainstMove: int
+    leftUnchanged: int
+    calls: List[AnalystCalledItCall]  # PRO: every call; free: up to five on the newest move.
+
+
+class AnalystCalledIt(TypedDict, total=False):
+    """The ``data`` of :meth:`SentiSenseClient.get_analyst_called_it`: moves newest first."""
+
+    ticker: str
+    count: int  # Moves returned.
+    moves: List[AnalystCalledItMove]
+
+
+class AnalystRef(TypedDict, total=False):
+    """A named analyst on a note."""
+
+    slug: Optional[str]  # None when we hold no profile for the analyst.
+    name: str
+
+
+class AnalystNote(TypedDict, total=False):
+    """One price target note."""
+
+    publishedDate: str  # ISO calendar day, YYYY-MM-DD.
+    analyst: Optional[AnalystRef]  # None when the report named nobody.
+    priceTarget: Optional[float]
+    adjPriceTarget: Optional[float]  # Split-adjusted.
+    priceWhenPosted: Optional[float]
+    newsTitle: Optional[str]
+    newsUrl: Optional[str]
+    newsPublisher: Optional[str]
+
+
+class AnalystFirmRating(TypedDict, total=False):
+    """A firm's most recent rating action, published at firm level."""
+
+    rating: Optional[str]
+    priorRating: Optional[str]
+    actionType: Optional[str]  # UPGRADE, DOWNGRADE, INITIATE, REITERATE or OTHER.
+    date: Optional[str]  # ISO calendar day, YYYY-MM-DD.
+
+
+class AnalystCoverageAnalyst(TypedDict, total=False):
+    """A named analyst on a firm's desk, in a coverage row's ``analysts``."""
+
+    slug: Optional[str]  # None for a named analyst we hold no profile for.
+    name: str
+    noteCount: int
+    firstNote: Optional[str]  # ISO calendar day, YYYY-MM-DD.
+    lastNote: Optional[str]  # ISO calendar day, YYYY-MM-DD.
+    latestPriceTarget: Optional[float]
+
+
+class AnalystCoverageFirm(TypedDict, total=False):
+    """One firm covering the ticker, in a coverage result's ``coverage``.
+
+    A firm that covers through rating actions alone has ``noteCount`` 0, empty
+    ``analysts``, ``None`` for ``firstNote``, ``lastNote`` and ``latestNote``, and its
+    ``firmRating`` set.
+    """
+
+    firm: str
+    analysts: List[AnalystCoverageAnalyst]  # Possibly empty: not every note names one.
+    noteCount: int
+    attributedNoteCount: int
+    unattributedNoteCount: int
+    firstNote: Optional[str]  # ISO calendar day, YYYY-MM-DD.
+    lastNote: Optional[str]  # ISO calendar day, YYYY-MM-DD.
+    latestNote: Optional[AnalystNote]
+    firmRating: Optional[AnalystFirmRating]
+
+
+class AnalystRatingBuckets(TypedDict, total=False):
+    """Covering firms counted by the tier of their current rating, before the free truncation."""
+
+    buy: int
+    hold: int
+    sell: int
+    unrated: int  # No current rating on record, or a grade not recognised.
+    total: int  # Every covering firm.
+
+
+class AnalystCoverage(TypedDict, total=False):
+    """The ``data`` of :meth:`SentiSenseClient.get_analyst_coverage`.
+
+    ``firmCount`` counts firms with at least one price target note or one rating action
+    in the window; ``ratingOnlyFirmCount`` of them have rating actions alone.
+    ``ratingBuckets`` is a different population from the consensus endpoint's rating
+    counts, so do not reconcile the two.
+    """
+
+    ticker: str
+    windowDays: int  # Window applied after clamping.
+    asOf: str  # ISO calendar day, YYYY-MM-DD.
+    firmCount: int
+    ratingOnlyFirmCount: int
+    ratingBuckets: AnalystRatingBuckets
+    namedAnalystCount: int
+    noteCount: int
+    attributedNoteCount: int
+    unattributedNoteCount: int
+    attributionNote: str
+    coverage: List[AnalystCoverageFirm]  # PRO: every firm; free: 5.
+
+
+class AnalystFirmTenure(TypedDict, total=False):
+    """One firm an analyst has published under, most recent first."""
+
+    firm: str
+    firstSeen: str  # ISO calendar day, YYYY-MM-DD.
+    lastSeen: str  # ISO calendar day, YYYY-MM-DD.
+    mostRecent: bool
+
+
+class AnalystCoverageBookEntry(TypedDict, total=False):
+    """One ticker in an analyst's coverage book."""
+
+    ticker: str
+    noteCount: int
+    firstNote: Optional[str]  # ISO calendar day, YYYY-MM-DD.
+    lastNote: Optional[str]  # ISO calendar day, YYYY-MM-DD.
+    latestPriceTarget: Optional[float]
+    latestFirm: Optional[str]
+
+
+class AnalystProfile(TypedDict, total=False):
+    """The ``data`` of :meth:`SentiSenseClient.get_analyst_profile`: call history, no score."""
+
+    slug: str
+    name: str
+    role: str  # sell_side_equity.
+    mostRecentFirm: Optional[str]
+    firms: List[AnalystFirmTenure]
+    firstSeen: Optional[str]  # ISO calendar day, YYYY-MM-DD.
+    lastSeen: Optional[str]  # ISO calendar day, YYYY-MM-DD.
+    noteCount: int
+    tickerCount: int
+    coverage: List[AnalystCoverageBookEntry]  # PRO: the full book; free: 5 tickers.
+
+
+class AnalystCall(TypedDict, total=False):
+    """One row of an analyst's call history, from :meth:`SentiSenseClient.get_analyst_calls`."""
+
+    publishedDate: str  # ISO calendar day, YYYY-MM-DD.
+    ticker: str
+    firm: str  # The firm the analyst published under at the time.
+    priceTarget: Optional[float]
+    adjPriceTarget: Optional[float]  # Split-adjusted.
+    priceWhenPosted: Optional[float]
+    newsTitle: Optional[str]
+    newsUrl: Optional[str]
+    newsPublisher: Optional[str]
+
+
+class KBEntity(TypedDict, total=False):
+    """A popular entity, from :meth:`SentiSenseClient.get_popular_kb_entities`.
+
+    Address it by ``urlSlug`` and label it with ``displayName``. ``id`` is deprecated:
+    it is not a stable public identifier.
+    """
+
+    id: str  # Deprecated: use urlSlug.
+    displayName: str
+    type: str  # PERSON, ORGANIZATION, ...
+    urlSlug: Optional[str]
+    relatedStock: Optional[str]  # Ticker of the most closely associated stock.
+
+
+class MarketMoodSignal(TypedDict, total=False):
+    """One sub-signal of the Market Mood, in ``market["signals"]``. Match on ``key``."""
+
+    # social_sentiment, market_direction, fear_gauge, social_momentum, spy_trend or options_flow.
+    key: str
+    label: str
+    value: float  # 0 to 100.
+    change: Optional[float]  # vs about 7 days ago; None when history is insufficient.
+
+
+class MarketMoodHistoryPoint(TypedDict, total=False):
+    """One day of Market Mood history, in ``market["history"]``.
+
+    A sub-signal is ``None`` on a day it had no reading, so guard each one.
+    """
+
+    date: str  # ISO calendar day, YYYY-MM-DD, New York.
+    timestamp: int  # Epoch milliseconds.
+    score: float
+    socialSentiment: Optional[float]
+    marketDirection: Optional[float]
+    fearGauge: Optional[float]  # Risk appetite, read from the VIX, inverted.
+    socialMomentum: Optional[float]
+    spyTrend: Optional[float]
+    optionsFlow: Optional[float]
+
+
+class MarketMoodMarket(TypedDict, total=False):
+    """The market-wide composite, in a Market Mood result's ``market``."""
+
+    currentScore: Optional[float]  # 0 to 100; None when there is no data.
+    phase: str  # One of seven bands, "Extreme Fear" to "Extreme Greed"; "---" when no score.
+    weeklyChange: Optional[float]  # vs about 7 days ago; None when history is insufficient.
+    signals: List[MarketMoodSignal]  # Up to 6, only those in the latest reading.
+    history: List[MarketMoodHistoryPoint]
+
+
+class MarketMoodSectorSummary(TypedDict, total=False):
+    """One sector's Market Mood summary, in ``sectors``."""
+
+    currentScore: float
+    phase: str
+    weeklyChange: Optional[float]  # vs about 7 days ago; None when history is insufficient.
+
+
+class MarketMood(TypedDict, total=False):
+    """The Market Mood composite from :meth:`SentiSenseClient.get_market_mood`.
+
+    ``sectors`` maps a sector name to its summary.
+    """
+
+    market: MarketMoodMarket
+    sectors: Dict[str, MarketMoodSectorSummary]
+
+
+class StoryPerspectiveView(TypedDict, total=False):
+    """One side of an aspect's perspective. An empty side has empty text and confidence 0."""
+
+    hook: str
+    risksOrCatalysts: List[str]
+    conclusion: str
+    confidence: float
+
+
+class StoryAspectPerspective(TypedDict, total=False):
+    """One aspect of a story with its bull and bear views, in ``aspectPerspectives``."""
+
+    aspectName: str
+    aspectType: str
+    bullishView: StoryPerspectiveView
+    bearishView: StoryPerspectiveView
+
+
+class StoryEventTypeShare(TypedDict, total=False):
+    """One event class a story's headlines report, in ``eventTypes``, largest share first."""
+
+    type: str  # EARNINGS, GUIDANCE, MA, DEAL, ...
+    share: float  # Fraction of the story's classified headlines in this class.
+
+
+class StoryRelatedEntity(TypedDict, total=False):
+    """An entity related to a story, in ``relatedEntities``."""
+
+    entityId: str
+    name: str
+    ticker: Optional[str]
+    type: str
+    isPrimary: bool
+    frequency: int
+
+
+class StoryTimelineEntry(TypedDict, total=False):
+    """One dated update on a story, in ``timeline``, newest first."""
+
+    publishedAt: int  # Epoch milliseconds, unlike most timestamps in this package.
+    updateType: str  # INITIAL, UPDATE or CORRECTION.
+    content: str  # Markdown; [docN] references resolve through citationLinks.
+
+
+class StoryDetail(TypedDict, total=False):
+    """The full detail of one story, from :meth:`SentiSenseClient.get_story_detail`.
+
+    A flat object, not a preview envelope. The text fields are AI-written markdown;
+    ``narrativeBody`` cites sources as ``[docN]``, which ``citationLinks`` maps to article
+    URLs. ``bullishView`` and ``bearishView`` are ``""`` when the sources hold no case on
+    that side, never ``None``. ``primaryEventType`` is absent when no classified headline
+    reports an event, and ``eventTypes`` is absent when no headline was classified.
+    """
+
+    id: str
+    createdAt: int  # Epoch milliseconds.
+    lastUpdatedAt: Optional[int]  # Epoch milliseconds.
+    title: str
+    summarizedContent: str
+    narrativeBody: str
+    bullishView: str
+    bearishView: str
+    aspectPerspectives: List[StoryAspectPerspective]
+    citationLinks: Dict[str, str]
+    averageSentiment: float  # -1.0 to 1.0.
+    momentumScore: Optional[float]
+    aiConfidence: Optional[float]
+    clusterSize: int  # Number of source articles.
+    sourcesList: List[str]
+    primaryCategory: str
+    primaryEventType: str
+    eventTypes: List[StoryEventTypeShare]
+    publishersList: List[str]
+    primaryPublisher: str
+    topPublishers: List[str]
+    tickers: List[str]
+    displayTickers: List[str]  # For display only; read symbols from tickers.
+    primaryEntityNames: List[str]
+    relatedEntities: List[StoryRelatedEntity]
+    archived: bool
+    totalDocuments: int
+    storySource: str  # ORIGINAL or AI.
+    isLive: bool
+    timeline: List[StoryTimelineEntry]
+
+
+class ServingMetricScalar(TypedDict, total=False):
+    """The nested reading of a value metric, at ``metricValue["value"]``."""
+
+    value: float
+    valueType: str
+
+
+class ServingMetricValue(TypedDict, total=False):
+    """The full reading of a metric point, in ``metricValue``.
+
+    For a count metric (``mentions``) ``value`` is the number itself; for a value metric
+    (``sentiment``) it is a :class:`ServingMetricScalar`. Prefer the point's flat
+    ``value`` to walking this.
+    """
+
+    value: Union[float, ServingMetricScalar]
+    type: str
+    valueType: str
+
+
+class ServingMetric(TypedDict, total=False):
+    """One point from :meth:`SentiSenseClient.get_metrics`, ascending by ``timestamp``.
+
+    ``value`` is the flattened scalar reading: the polarity for ``sentiment``, the count
+    for ``mentions``. It is absent when the point has no reading, which is not 0.
+    """
+
+    timestamp: int  # Epoch milliseconds.
+    metricType: str  # Canonical upper-case name, e.g. SENTIMENT.
+    value: float
+    metricValue: ServingMetricValue
+
+
+class MetricDistribution(TypedDict, total=False):
+    """A metric broken down by dimension, from :meth:`SentiSenseClient.get_metrics_distribution`.
+
+    ``valueType`` says what each number in ``distribution`` is: ``"SHARE_PERCENT"`` for a
+    count metric (a percentage share, summing to about 100) and ``"MEAN"`` for a value
+    metric (the mean reading on the metric's own scale). ``distribution`` is empty when
+    there is no eligible data.
+    """
+
+    metricType: str
+    timestamp: int  # Epoch milliseconds: when the distribution was computed.
+    dimension: str
+    dimensionDisplayName: str
+    distribution: Dict[str, float]
+    granularity: str
+    valueType: str  # SHARE_PERCENT or MEAN.
 
 
 # ── Base ────────────────────────────────────────────────────
@@ -3505,7 +4359,7 @@ class FundamentalsStatement(TypedDict, total=False):
     """Wire keys of one period from :meth:`SentiSenseClient.get_fundamentals_history`.
 
     ``get_fundamentals`` returns the same object for a single period. The client
-    returns dictionaries; this type is an opt-in annotation. Amounts are in
+    returns plain dictionaries, typed with this TypedDict. Amounts are in
     ``reportedCurrency`` (absent when unknown, never implicitly USD) and a ``None``
     value means unavailable, never zero. The trailing, price and market fields at
     the end are ``None`` on every history row and filled only by ``get_fundamentals``.

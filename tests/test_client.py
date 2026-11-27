@@ -1267,10 +1267,12 @@ class TestStockChartReturnShape:
         assert result[-1]["close"] == 2.0
 
     def test_declared_return_type_is_a_list_of_bars(self):
-        from typing import Any, Dict, List
+        from typing import List
+
+        from sentisense import ChartDataPoint
 
         annotation = SentiSenseClient.get_stock_chart.__annotations__["return"]
-        assert annotation == List[Dict[str, Any]]
+        assert annotation == List[ChartDataPoint]
 
     def test_docstring_does_not_promise_a_mapping_lookup(self):
         doc = SentiSenseClient.get_stock_chart.__doc__ or ""

@@ -88,6 +88,35 @@ from sentisense.types import (
     IndexSnapshot,
     TrackerListResponse,
     TrackerSnapshot,
+    ActivistPosition,
+    AISummary,
+    AnalystAction,
+    AnalystCall,
+    AnalystCalledIt,
+    AnalystConsensus,
+    AnalystConsensusHistory,
+    AnalystCoverage,
+    AnalystEstimates,
+    AnalystProfile,
+    ChartDataPoint,
+    FloatInfo,
+    FundamentalsHistory,
+    FundamentalsStatement,
+    HistoricalRevenue,
+    InstitutionDetail,
+    InstitutionList,
+    KBEntity,
+    MarketMood,
+    MetricDistribution,
+    PoliticianDirectory,
+    ServingMetric,
+    ShortInterest,
+    ShortVolume,
+    StockEntity,
+    StockProfile,
+    StockSentiment,
+    StoryDetail,
+    TtmFundamentals,
 )
 
 _M = TypeVar("_M", bound=APIModel)
@@ -375,7 +404,7 @@ class SentiSenseClient:
         """
         return self._parse_list(self._get("/api/v1/stocks/prices", params={"tickers": ",".join(tickers)}).json(), StockPrice)
 
-    def get_stock_profile(self, ticker: str) -> Dict[str, Any]:
+    def get_stock_profile(self, ticker: str) -> StockProfile:
         """Get company profile for a stock.
 
         A stock that has stopped trading, or is scheduled to, also carries
@@ -424,7 +453,7 @@ class SentiSenseClient:
 
     def get_stock_descriptions(
         self, tickers: List[str], forced: bool = False
-    ) -> Dict[str, Dict[str, Any]]:
+    ) -> Dict[str, StockProfile]:
         """Get company profiles for several tickers in one call.
 
         Returns a dict keyed by ticker. Each value is a company profile with branding,
@@ -441,7 +470,7 @@ class SentiSenseClient:
             params["forced"] = True
         return self._get("/api/v1/stocks/descriptions", params=params).json()
 
-    def get_stock_sentiment(self, ticker: str) -> PreviewResult[Dict[str, Any]]:
+    def get_stock_sentiment(self, ticker: str) -> PreviewResult[StockSentiment]:
         """Get the headline sentiment picture for a stock in one call.
 
         Returns the SentiSense Score with its 30-day regime (``sentisenseScore``,
@@ -482,7 +511,7 @@ class SentiSenseClient:
             self._get(f"/api/v1/stocks/{_segment(ticker, 'ticker')}/sentiment").json(),
         )
 
-    def get_stock_entities(self, ticker: str) -> List[Dict[str, Any]]:
+    def get_stock_entities(self, ticker: str) -> List[StockEntity]:
         """Get the tracked entities related to a stock (executives, products, organizations).
 
         Each entry carries ``urlSlug`` (the entity's public handle, e.g.
@@ -534,7 +563,7 @@ class SentiSenseClient:
             ).json()
         )
 
-    def get_stock_ai_summary(self, ticker: str, depth: str = "basic") -> Dict[str, Any]:
+    def get_stock_ai_summary(self, ticker: str, depth: str = "basic") -> AISummary:
         """Get the curated AI research report for a stock.
 
         Returns a flat object, not a preview envelope: ``ticker``, ``companyName``,
@@ -635,7 +664,7 @@ class SentiSenseClient:
             self._get(f"/api/v1/stocks/{_segment(ticker, 'ticker')}/etfs", params=params).json(), EtfMembership
         )
 
-    def get_stock_chart(self, ticker: str, timeframe: str = "1M") -> List[Dict[str, Any]]:
+    def get_stock_chart(self, ticker: str, timeframe: str = "1M") -> List[ChartDataPoint]:
         """Get OHLCV chart data for a stock.
 
         Returns a bare list of bars, oldest first. There is no wrapper object, so
@@ -718,7 +747,7 @@ class SentiSenseClient:
         timeframe: str = "quarterly",
         fiscal_period: Optional[str] = None,
         fiscal_year: Optional[int] = None,
-    ) -> Dict[str, Any]:
+    ) -> FundamentalsStatement:
         """Get fundamental financial data for a stock.
 
         Returns one reporting period: income statement, balance sheet, and cash
@@ -805,7 +834,7 @@ class SentiSenseClient:
             params["fiscalYear"] = fiscal_year
         return self._get("/api/v1/stocks/fundamentals", params=params).json()
 
-    def get_current_fundamentals(self, ticker: str) -> Dict[str, Any]:
+    def get_current_fundamentals(self, ticker: str) -> TtmFundamentals:
         """Get the most recent fundamentals snapshot for a ticker.
 
         Args:
@@ -820,15 +849,15 @@ class SentiSenseClient:
         ticker: str,
         timeframe: Optional[str] = None,
         limit: Optional[int] = None,
-    ) -> Dict[str, Any]:
+    ) -> FundamentalsHistory:
         """Get several periods of full financial statements for a stock, newest first.
 
         Returns ``{ticker, timeframe, count, dataSource, reason, periods}``. Each
         entry of ``periods`` is the same period object :meth:`get_fundamentals`
         returns for one period (income statement, balance sheet, cash flow and
         derived ratios, keyed camelCase as on the wire), with the trailing-twelve-
-        month, price-ratio and market fields left ``None``. Annotate it with
-        :class:`~sentisense.types.FundamentalsHistory` if you want the keys typed.
+        month, price-ratio and market fields left ``None``. The dictionary is typed
+        as :class:`~sentisense.types.FundamentalsHistory`.
 
         Figures are as reported in the filer's own currency (``reportedCurrency``,
         absent when unknown), and ``None`` means unavailable, never zero. A ticker
@@ -863,7 +892,7 @@ class SentiSenseClient:
             params["limit"] = limit
         return self._get("/api/v1/stocks/fundamentals/history", params=params).json()
 
-    def get_historical_revenue(self, ticker: str) -> Dict[str, Any]:
+    def get_historical_revenue(self, ticker: str) -> HistoricalRevenue:
         """Get historical revenue data for a ticker.
 
         Args:
@@ -873,7 +902,7 @@ class SentiSenseClient:
             "/api/v1/stocks/fundamentals/historical/revenue", params={"ticker": ticker}
         ).json()
 
-    def get_short_interest(self, ticker: str) -> Dict[str, Any]:
+    def get_short_interest(self, ticker: str) -> ShortInterest:
         """Get short interest metrics (FINRA bi-monthly settlement data).
 
         Returns ``{"ticker", "count", "dataPoints"}``. ``dataPoints`` is newest first
@@ -894,7 +923,7 @@ class SentiSenseClient:
             "/api/v1/stocks/short-interest", params={"ticker": ticker}
         ).json()
 
-    def get_float(self, ticker: str) -> Dict[str, Any]:
+    def get_float(self, ticker: str) -> FloatInfo:
         """Get float information (shares available for public trading).
 
         Returns a dict with:
@@ -921,7 +950,7 @@ class SentiSenseClient:
         """
         return self._get("/api/v1/stocks/float", params={"ticker": ticker}).json()
 
-    def get_short_volume(self, ticker: str) -> Dict[str, Any]:
+    def get_short_volume(self, ticker: str) -> ShortVolume:
         """Get daily short-sale volume (FINRA), distinct from short interest.
 
         Returns ``{"ticker", "count", "dataPoints"}``. ``dataPoints`` is newest first
@@ -1120,7 +1149,7 @@ class SentiSenseClient:
             item_cls=HoldersHistory,
         )
 
-    def get_activist_positions(self, report_date: str) -> PreviewResult[List[Dict[str, Any]]]:
+    def get_activist_positions(self, report_date: str) -> PreviewResult[List[ActivistPosition]]:
         """Get activist investor positions for a reporting quarter.
 
         Auto-unwrapped. Check ``result.is_preview`` for tier status.
@@ -1215,7 +1244,7 @@ class SentiSenseClient:
         change_type: Optional[Union[str, Sequence[str]]] = None,
         q: Optional[str] = None,
         min_weight: Optional[float] = None,
-    ) -> PreviewResult[Dict[str, Any]]:
+    ) -> PreviewResult[InstitutionDetail]:
         """Get full profile, summary stats, and current-quarter holdings for an institutional filer.
 
         Auto-unwrapped. Check ``result.is_preview`` for tier status. PRO users
@@ -1224,9 +1253,8 @@ class SentiSenseClient:
         whole holdings list.
 
         ``data["positionsHeld"]``, when present, counts the full portfolio's
-        held positions: ``max(0, holdingsCount - soldOutPositions)``. The exported
-        :class:`InstitutionDetail` is an optional-key dictionary annotation;
-        the returned payload and signature remain unchanged.
+        held positions: ``max(0, holdingsCount - soldOutPositions)``.
+        ``result.data`` is a plain dictionary typed as :class:`InstitutionDetail`.
 
         When the filing compares with the preceding quarter (``comparisonStatus`` is
         ``"AVAILABLE"``), the payload also carries ``priorTotalValueUsd`` and
@@ -1352,9 +1380,9 @@ class SentiSenseClient:
         min_aum_usd: Optional[int] = None,
         limit: int = 50,
         offset: int = 0,
-        sort: str = "aumDesc",
+        sort: Literal["aumDesc", "aumAsc", "nameAsc"] = "aumDesc",
         quarter: Optional[str] = None,
-    ) -> Dict[str, Any]:
+    ) -> InstitutionList:
         """Discover institutions: a paginated, AUM-ranked list of filers.
 
         Lets you find what to query without knowing slugs upfront. Each institution
@@ -1406,11 +1434,11 @@ class SentiSenseClient:
     def get_earnings_calendar(
         self,
         ticker: Optional[str] = None,
-        week: Optional[str] = None,
+        week: Optional[Literal["this", "next", "last"]] = None,
         date_from: Optional[str] = None,
         date_to: Optional[str] = None,
         confirmed: Optional[bool] = None,
-        time: Optional[str] = None,
+        time: Optional[Literal["before_open", "after_close", "during_market", "unknown"]] = None,
     ) -> PreviewResult[EarningsCalendar]:
         """Get the upcoming earnings calendar.
 
@@ -1969,7 +1997,7 @@ class SentiSenseClient:
         q: Optional[str] = None,
         limit: int = 50,
         offset: int = 0,
-    ) -> Dict[str, Any]:
+    ) -> PoliticianDirectory:
         """Discover tracked members of Congress and the page slug identifying each.
 
         Lets you find who to query without knowing slugs upfront. Summary only, no
@@ -2179,7 +2207,7 @@ class SentiSenseClient:
 
     # ── Analyst Ratings endpoints ───────────────────────────────
 
-    def get_analyst_consensus(self, ticker: str) -> PreviewResult[Dict[str, Any]]:
+    def get_analyst_consensus(self, ticker: str) -> PreviewResult[AnalystConsensus]:
         """Get the aggregate Wall Street consensus for a ticker.
 
         PRO users receive the full buy/hold/sell distribution; free users receive
@@ -2200,7 +2228,7 @@ class SentiSenseClient:
         from_date: Optional[str] = None,
         to_date: Optional[str] = None,
         limit: Optional[int] = None,
-    ) -> PreviewResult[Dict[str, Any]]:
+    ) -> PreviewResult[AnalystConsensusHistory]:
         """Get daily analyst consensus observations for a ticker.
 
         Rows are ordered by ``snapshotDate`` and describe the consensus as observed
@@ -2239,7 +2267,7 @@ class SentiSenseClient:
         self,
         ticker: str,
         limit: Optional[int] = None,
-    ) -> PreviewResult[Dict[str, Any]]:
+    ) -> PreviewResult[AnalystCalledIt]:
         """Get factual call history as recorded when a stock moved 20% or more
         over five sessions, newest move first by ``moveEndDate``.
 
@@ -2272,7 +2300,7 @@ class SentiSenseClient:
         self,
         ticker: str,
         lookback_days: int = 90,
-    ) -> PreviewResult[List[Dict[str, Any]]]:
+    ) -> PreviewResult[List[AnalystAction]]:
         """Get recent analyst upgrade/downgrade actions for a ticker, newest first.
 
         Free users receive the 3 most recent actions; PRO users receive the full list.
@@ -2298,7 +2326,7 @@ class SentiSenseClient:
             ).json(),
         )
 
-    def get_analyst_estimates(self, ticker: str) -> PreviewResult[Dict[str, Any]]:
+    def get_analyst_estimates(self, ticker: str) -> PreviewResult[AnalystEstimates]:
         """Get forward EPS and revenue estimates and earnings surprise history for a ticker.
 
         Free users receive 1 estimate (current quarter) plus the 2 most recent
@@ -2354,7 +2382,7 @@ class SentiSenseClient:
     def get_analyst_market_activity(
         self,
         lookback_days: int = 30,
-    ) -> PreviewResult[List[Dict[str, Any]]]:
+    ) -> PreviewResult[List[AnalystAction]]:
         """Get market-wide recent analyst actions across all covered tickers.
 
         Free users receive the 5 most recent actions; PRO users receive the full list.
@@ -2379,7 +2407,7 @@ class SentiSenseClient:
         self,
         ticker: str,
         lookback_days: Optional[int] = None,
-    ) -> PreviewResult[Dict[str, Any]]:
+    ) -> PreviewResult[AnalystCoverage]:
         """Get who covers a ticker and what they most recently said, grouped by firm.
 
         The one-call answer to "who covers AMD and what do they say". Each row in
@@ -2437,7 +2465,7 @@ class SentiSenseClient:
             ).json(),
         )
 
-    def get_analyst_profile(self, slug: str) -> PreviewResult[Dict[str, Any]]:
+    def get_analyst_profile(self, slug: str) -> PreviewResult[AnalystProfile]:
         """Get one analyst: the firms they have published under, and their coverage book.
 
         Auto-unwrapped. A PRO key receives the full book; a FREE key receives the
@@ -2471,7 +2499,7 @@ class SentiSenseClient:
         slug: str,
         limit: Optional[int] = None,
         offset: Optional[int] = None,
-    ) -> PreviewResult[List[Dict[str, Any]]]:
+    ) -> PreviewResult[List[AnalystCall]]:
         """Get one analyst's price target notes, newest first, paged.
 
         Auto-unwrapped: iterate ``result`` or read ``result.data``. Ordered by
@@ -2513,7 +2541,7 @@ class SentiSenseClient:
 
     # ── Knowledge Base (KB) endpoints ───────────────────────────
 
-    def get_popular_kb_entities(self) -> List[Dict[str, Any]]:
+    def get_popular_kb_entities(self) -> List[KBEntity]:
         """Get popular KB entities (useful for search suggestions).
 
         Each entry carries ``urlSlug`` (the entity's public handle; pass it to
@@ -2765,7 +2793,7 @@ class SentiSenseClient:
 
     # ── Market Mood and sentiment rollup endpoints ──────────────
 
-    def get_market_mood(self, days: int = 180) -> Dict[str, Any]:
+    def get_market_mood(self, days: int = 180) -> MarketMood:
         """Get the SentiSense Market Mood composite (fear/greed index).
 
         Returns the latest score, daily history, per-signal breakdown, and
@@ -2935,7 +2963,7 @@ class SentiSenseClient:
         days: Optional[int] = None,
         hours: Optional[int] = None,
         limit: Optional[int] = None,
-        sort: Optional[str] = None,
+        sort: Optional[Literal["latest", "top"]] = None,
     ) -> DocumentSearchResponse:
         """Get latest documents from a specific source.
 
@@ -3024,7 +3052,7 @@ class SentiSenseClient:
             params["limit"] = limit
         return self._parse_list(self._get("/api/v1/documents/stories/search", params=params).json(), Story)
 
-    def get_story_detail(self, story_id: str) -> Dict[str, Any]:
+    def get_story_detail(self, story_id: str) -> StoryDetail:
         """Get the full detail of one AI-curated story.
 
         Args:
@@ -3035,8 +3063,8 @@ class SentiSenseClient:
 
         Returns:
             The story's full record, including its title, summary, narrative body
-            and the bullish and bearish views. Returned as a dict rather than a
-            typed model because the shape is editorial and varies by story.
+            and the bullish and bearish views, as a plain dictionary typed as
+            :class:`~sentisense.types.StoryDetail`.
         """
         return self._get(f"/api/v1/documents/stories/{_segment(story_id, 'story_id')}").json()
 
@@ -3067,7 +3095,7 @@ class SentiSenseClient:
         start_time: Optional[int] = None,
         end_time: Optional[int] = None,
         max_data_points: Optional[int] = None,
-    ) -> List[Dict[str, Any]]:
+    ) -> List[ServingMetric]:
         """Get time series metrics for a stock or entity (mentions, sentiment, etc.).
 
         Args:
@@ -3120,7 +3148,7 @@ class SentiSenseClient:
         dimension: str = "source",
         start_time: Optional[int] = None,
         end_time: Optional[int] = None,
-    ) -> Dict[str, Any]:
+    ) -> MetricDistribution:
         """Get a metric broken down by dimension (e.g., mentions or sentiment by source).
 
         ``distribution`` maps each dimension value to a number, and ``valueType``
@@ -3404,7 +3432,7 @@ class SentiSenseClient:
         *,
         filter: Optional[Union[str, Mapping[str, str]]] = None,
         **params: Any,
-    ) -> PreviewResult:
+    ) -> PreviewResult[TrackerSnapshot]:
         """Return the standardized snapshot envelope for one tracker.
 
         The wire response is the unified preview envelope
