@@ -4451,6 +4451,102 @@ class FundamentalsHistory(TypedDict, total=False):
     periods: List[FundamentalsStatement]
 
 
+class FundamentalsPeTrailing(TypedDict, total=False):
+    """The ``trailing`` block of :meth:`SentiSenseClient.get_fundamentals_pe`: P/E at the latest price.
+
+    ``peRatio`` is ``None`` when ``notMeaningful`` is ``True`` (``epsTTM`` at or below
+    zero, or a ratio above 1,000; ``epsTTM`` is still served) or when
+    ``unavailableReason`` names why there is no figure.
+    """
+
+    basis: str  # GAAP_DILUTED.
+    method: str  # TTM_QUARTERS_Q4_FROM_10K.
+    priceAsOf: Optional[int]  # Epoch milliseconds; None when the price is undated.
+    epsTTM: Optional[float]  # Trailing twelve-month diluted EPS, today's share basis.
+    peRatio: Optional[float]
+    notMeaningful: bool
+    periodEndDate: Optional[str]  # ISO date: last day of the newest period in the window.
+    q4Derived: bool  # True when Q4 is the annual report's EPS minus the first three quarters.
+    statementsOverdue: bool  # True when the next report is past its filing deadline.
+    unavailableReason: Optional[str]  # e.g. NO_STATEMENTS, NON_USD_STATEMENTS, NO_PRICE.
+
+
+class FundamentalsPeFiscalYear(TypedDict, total=False):
+    """One fiscal year's consensus in :class:`FundamentalsPeForward`, ``fy1`` or ``fy2``."""
+
+    fiscalPeriodEnd: str  # ISO date: last day of the fiscal year.
+    estimateMean: float  # The analysts' mean EPS estimate for the year.
+    weight: Optional[float]  # The year's weight in epsNTM; None when there is no epsNTM.
+    peRatio: Optional[float]
+    notMeaningful: bool
+
+
+class FundamentalsPeForward(TypedDict, total=False):
+    """The ``forward`` block of :meth:`SentiSenseClient.get_fundamentals_pe`: consensus P/E now.
+
+    Its price is the one behind ``trailing["priceAsOf"]``. ``fy1`` and ``fy2`` are PRO: a
+    free key gets them for the sample companies and no ``fy1`` or ``fy2`` key for any
+    other ticker, so read them with ``forward.get("fy1")``. Either is ``None`` when that
+    year has no usable estimate.
+    """
+
+    basis: str  # ADJUSTED_CONSENSUS.
+    method: str  # NTM_FY1_FY2_TIME_WEIGHTED.
+    statistic: str  # MEAN.
+    epsNTM: Optional[float]  # Mean EPS estimate for the next twelve months.
+    peRatio: Optional[float]
+    notMeaningful: bool
+    estimatesRefreshedOn: Optional[str]  # ISO date.
+    unavailableReason: Optional[str]  # e.g. NO_ESTIMATES, STALE_ESTIMATES.
+    fy1: Optional[FundamentalsPeFiscalYear]  # PRO; absent on a free key except sample companies.
+    fy2: Optional[FundamentalsPeFiscalYear]  # PRO; absent on a free key except sample companies.
+
+
+class FundamentalsPePoint(TypedDict, total=False):
+    """One point of the trailing P/E history, oldest first.
+
+    The five period keys (``fiscalYear``, ``fiscalPeriod``, ``periodEndDate``,
+    ``filingDate``, ``q4Derived``) are on quarterly and annual points only, and
+    ``filingDate`` is absent when the filing date is unknown.
+    """
+
+    date: str  # ISO date of the session.
+    epsTTM: Optional[float]  # From the filings public before that session.
+    peRatio: Optional[float]  # That session's split-adjusted close over epsTTM.
+    notMeaningful: bool
+    fiscalYear: str
+    fiscalPeriod: str  # In the labels of get_fundamentals_history.
+    periodEndDate: str  # ISO date; joins periodEndDate on get_fundamentals_history.
+    filingDate: str  # ISO date.
+    q4Derived: bool
+
+
+class FundamentalsPeHistory(TypedDict, total=False):
+    """The ``history`` block of :meth:`SentiSenseClient.get_fundamentals_pe`."""
+
+    range: Optional[str]  # The range used; None when from_date or to_date was sent.
+    interval: str  # daily, weekly, quarterly or annual.
+    priceBasis: str  # CLOSE_SPLIT_ADJUSTED.
+    firstDate: Optional[str]  # ISO date; None when there are no points.
+    lastDate: Optional[str]  # ISO date; None when there are no points.
+    points: List[FundamentalsPePoint]
+
+
+class FundamentalsPe(TypedDict, total=False):
+    """Wire keys of the dictionary :meth:`SentiSenseClient.get_fundamentals_pe` returns.
+
+    Trailing P/E is the price over diluted GAAP EPS for the last twelve months; forward P/E
+    is the price over the analysts' mean EPS estimate for the next twelve months, a
+    different basis. The response carries no prices.
+    """
+
+    ticker: str
+    reportedCurrency: Optional[str]  # Currency of the statements; P/E needs US dollars.
+    trailing: FundamentalsPeTrailing
+    forward: FundamentalsPeForward
+    history: FundamentalsPeHistory
+
+
 # ── ETF types ────────────────────────────────────────────────
 
 

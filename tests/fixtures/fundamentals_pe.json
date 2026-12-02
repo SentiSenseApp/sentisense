@@ -1,0 +1,114 @@
+{
+  "quarterly": {
+    "ticker": "EXMP",
+    "reportedCurrency": "USD",
+    "trailing": {
+      "basis": "GAAP_DILUTED",
+      "method": "TTM_QUARTERS_Q4_FROM_10K",
+      "priceAsOf": 1770150600000,
+      "epsTTM": 7.5,
+      "peRatio": 30.0,
+      "notMeaningful": false,
+      "periodEndDate": "2025-12-27",
+      "q4Derived": true,
+      "statementsOverdue": false,
+      "unavailableReason": null
+    },
+    "forward": {
+      "basis": "ADJUSTED_CONSENSUS",
+      "method": "NTM_FY1_FY2_TIME_WEIGHTED",
+      "statistic": "MEAN",
+      "epsNTM": 8.0374,
+      "peRatio": 27.99,
+      "notMeaningful": false,
+      "estimatesRefreshedOn": "2026-02-03",
+      "unavailableReason": null,
+      "fy1": {"fiscalPeriodEnd": "2026-09-26", "estimateMean": 7.8, "weight": 0.6456, "peRatio": 28.85, "notMeaningful": false},
+      "fy2": {"fiscalPeriodEnd": "2027-09-25", "estimateMean": 8.47, "weight": 0.3544, "peRatio": 26.56, "notMeaningful": false}
+    },
+    "history": {
+      "range": "5Y",
+      "interval": "quarterly",
+      "priceBasis": "CLOSE_SPLIT_ADJUSTED",
+      "firstDate": "2025-11-03",
+      "lastDate": "2026-02-02",
+      "points": [
+        {"date": "2025-11-03", "epsTTM": 7.2, "peRatio": 32.22, "notMeaningful": false, "fiscalYear": "2025", "fiscalPeriod": "Q4", "periodEndDate": "2025-09-27", "filingDate": "2025-10-31", "q4Derived": true},
+        {"date": "2026-02-02", "epsTTM": 7.5, "peRatio": 30.67, "notMeaningful": false, "fiscalYear": "2026", "fiscalPeriod": "Q1", "periodEndDate": "2025-12-27", "q4Derived": true}
+      ]
+    }
+  },
+  "weekly_free_key": {
+    "ticker": "EXMPL",
+    "reportedCurrency": "USD",
+    "trailing": {
+      "basis": "GAAP_DILUTED",
+      "method": "TTM_QUARTERS_Q4_FROM_10K",
+      "priceAsOf": null,
+      "epsTTM": -2.39,
+      "peRatio": null,
+      "notMeaningful": true,
+      "periodEndDate": "2026-09-27",
+      "q4Derived": false,
+      "statementsOverdue": false,
+      "unavailableReason": null
+    },
+    "forward": {
+      "basis": "ADJUSTED_CONSENSUS",
+      "method": "NTM_FY1_FY2_TIME_WEIGHTED",
+      "statistic": "MEAN",
+      "epsNTM": 0.4512,
+      "peRatio": 88.4,
+      "notMeaningful": false,
+      "estimatesRefreshedOn": "2026-11-30",
+      "unavailableReason": null
+    },
+    "history": {
+      "range": null,
+      "interval": "weekly",
+      "priceBasis": "CLOSE_SPLIT_ADJUSTED",
+      "firstDate": "2026-11-06",
+      "lastDate": "2026-11-27",
+      "points": [
+        {"date": "2026-11-06", "epsTTM": -2.39, "peRatio": null, "notMeaningful": true},
+        {"date": "2026-11-27", "epsTTM": -2.39, "peRatio": null, "notMeaningful": true}
+      ]
+    }
+  },
+  "fund": {
+    "ticker": "EXMPF",
+    "reportedCurrency": null,
+    "trailing": {
+      "basis": "GAAP_DILUTED",
+      "method": "TTM_QUARTERS_Q4_FROM_10K",
+      "priceAsOf": null,
+      "epsTTM": null,
+      "peRatio": null,
+      "notMeaningful": false,
+      "periodEndDate": null,
+      "q4Derived": false,
+      "statementsOverdue": false,
+      "unavailableReason": "NO_STATEMENTS"
+    },
+    "forward": {
+      "basis": "ADJUSTED_CONSENSUS",
+      "method": "NTM_FY1_FY2_TIME_WEIGHTED",
+      "statistic": "MEAN",
+      "epsNTM": null,
+      "peRatio": null,
+      "notMeaningful": false,
+      "estimatesRefreshedOn": null,
+      "unavailableReason": "NO_ESTIMATES",
+      "fy1": null,
+      "fy2": null
+    },
+    "history": {
+      "range": "5Y",
+      "interval": "quarterly",
+      "priceBasis": "CLOSE_SPLIT_ADJUSTED",
+      "firstDate": null,
+      "lastDate": null,
+      "points": []
+    }
+  }
+}

@@ -106,6 +106,7 @@ from sentisense.types import (
     ChartDataPoint,
     FloatInfo,
     FundamentalsHistory,
+    FundamentalsPe,
     FundamentalsStatement,
     HistoricalRevenue,
     InstitutionDetail,
@@ -1112,6 +1113,62 @@ class SentiSenseClient:
         if limit is not None:
             params["limit"] = limit
         return self._get("/api/v1/stocks/fundamentals/history", params=params).json()
+
+    def get_fundamentals_pe(
+        self,
+        ticker: str,
+        interval: Optional[Literal["daily", "weekly", "quarterly", "annual"]] = None,
+        range: Optional[Literal["1Y", "3Y", "5Y", "10Y", "MAX"]] = None,
+        from_date: Optional[str] = None,
+        to_date: Optional[str] = None,
+    ) -> FundamentalsPe:
+        """Get a stock's trailing and forward P/E now, and its trailing P/E over time.
+
+        Returns ``{ticker, reportedCurrency, trailing, forward, history}``, typed as
+        :class:`~sentisense.types.FundamentalsPe`. Trailing P/E is the price over diluted
+        GAAP EPS for the last twelve months, from the company's filings; forward P/E is the
+        price over the analysts' mean EPS estimate for the next twelve months (adjusted
+        consensus, a different basis). Each history point uses only the filings that were
+        public before that session. The response carries no prices.
+
+        ``peRatio`` is ``None`` with ``notMeaningful`` ``True`` when EPS is at or below zero
+        or the ratio would be above 1,000, and ``None`` with an ``unavailableReason`` when
+        there is no figure (an ETF answers ``NO_STATEMENTS``, not an error).
+        ``forward["fy1"]`` and ``forward["fy2"]`` are PRO: a free key gets them for the
+        sample companies and no such keys for any other ticker, so read them with
+        ``.get()``.
+
+        Args:
+            ticker: Stock ticker symbol.
+            interval: Spacing of the history points: ``"daily"``, ``"weekly"``,
+                ``"quarterly"`` (the server default: one point per reported period, on the
+                first session after its filing) or ``"annual"``.
+            range: ``"1Y"``, ``"3Y"``, ``"5Y"`` (the server default), ``"10Y"`` or ``"MAX"``,
+                counted back from the newest session. Not combined with ``from_date`` or
+                ``to_date``.
+            from_date: First history date, inclusive, ``"YYYY-MM-DD"``.
+            to_date: Last history date, inclusive, ``"YYYY-MM-DD"``.
+
+        Raises:
+            APIError: HTTP 400 ``invalid_range`` when ``range`` is sent with ``from_date``
+                or ``to_date``, or ``from_date`` is after ``to_date``; ``invalid_interval``,
+                ``invalid_from`` or ``invalid_to`` for a value the API does not take.
+
+        Example:
+            >>> pe = client.get_fundamentals_pe("AAPL", interval="annual", range="10Y")
+            >>> pe["trailing"]["peRatio"], pe["forward"]["peRatio"]
+            >>> [(p["fiscalYear"], p["peRatio"]) for p in pe["history"]["points"]]
+        """
+        params: Dict[str, Any] = {"ticker": ticker}
+        if interval:
+            params["interval"] = interval
+        if range:
+            params["range"] = range
+        if from_date is not None:
+            params["from"] = from_date
+        if to_date is not None:
+            params["to"] = to_date
+        return self._get("/api/v1/stocks/fundamentals/pe", params=params).json()
 
     def get_historical_revenue(self, ticker: str) -> HistoricalRevenue:
         """Get historical revenue data for a ticker.

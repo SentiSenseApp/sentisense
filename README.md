@@ -132,6 +132,7 @@ For a fund, use `get_etf_quote`. `get_stock_quote` accepts a fund ticker but lea
 | `get_current_fundamentals(ticker)` | The latest snapshot |
 | `get_fundamentals_periods(ticker)` | The reporting periods we hold |
 | `get_fundamentals_history(ticker, timeframe=None, limit=None)` | Up to 40 quarters or 20 years of statements, newest first, with each period's SEC sources when we hold them |
+| `get_fundamentals_pe(ticker, interval=None, range=None, from_date=None, to_date=None)` | Trailing and forward P/E now, and trailing P/E over time from the filings public at each date |
 | `get_historical_revenue(ticker)` | Revenue over time |
 | `get_short_interest(ticker)` | Short interest by settlement date |
 | `get_float(ticker)` | Shares available to trade |
