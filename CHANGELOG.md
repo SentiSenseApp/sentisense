@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.85.0
+
+### Added
+
+- `get_fundamentals_pe(ticker, interval=None, range=None, from_date=None, to_date=None)` for
+  `GET /api/v1/stocks/fundamentals/pe`: the trailing and forward P/E at the latest price, and
+  the trailing P/E over time, typed by the new `FundamentalsPe` (blocks `FundamentalsPeTrailing`,
+  `FundamentalsPeForward`, `FundamentalsPeFiscalYear`, `FundamentalsPeHistory`,
+  `FundamentalsPePoint`). Trailing P/E uses diluted GAAP EPS for the last twelve months, from
+  the filings public before each history date; forward P/E uses the analysts' mean EPS
+  estimate for the next twelve months. `interval` is `"daily"`, `"weekly"`, `"quarterly"` (the
+  server default) or `"annual"`; `range` is `"1Y"` to `"MAX"` and is not combined with
+  `from_date` or `to_date`. `forward["fy1"]` and `forward["fy2"]` are PRO: a free key gets them
+  for the sample companies only, and no such keys otherwise. The response carries no prices.
+- `ScreenerRow` declares `mentionsLast3D` and `mentionsPrior3D`, the mention counts over the
+  last 3 complete New York days and the 3 days before them, the two numbers `mentionVelocity`
+  compares. Each is `None` for a stock with no mention history.
+- `health()` checks that the API answers and accepts your key, without raising. It sends one
+  request, with no retries, to `GET /api/v1`, the API's key check, and returns a `HealthStatus`:
+  `ok`, `reachable` (an HTTP response arrived), `key_valid` (`True`, `False` on a 401 or 403,
+  `None` when the response says nothing about the key), `status_code`, `latency_ms` and
+  `error`, the exception any other method would have raised. The call does not count toward
+  the monthly allowance; the per-minute limit still applies.
+- `NetworkError`, raised when no HTTP response arrived: a DNS failure, a refused or dropped
+  connection, a proxy that refused the tunnel, a TLS failure or a timeout. It is a
+  `SentiSenseError`, so `except SentiSenseError` now catches these. `message` gives the
+  underlying reason ("Failed to resolve ...", "Connection refused", "Tunnel connection failed:
+  403 Forbidden") without urllib3's retry wrapping, `code` names it (`"timeout"`,
+  `"proxy_error"`, `"ssl_error"`, `"ENOTFOUND"`, `"ECONNREFUSED"`, `"ECONNRESET"`, or
+  `"network_error"`), `status_code` is `None`, and the original `requests` exception is its
+  `__cause__` (its `request` stays readable on the `NetworkError`). It is also a
+  `requests.exceptions.ConnectionError`, so handlers that catch `requests.ConnectionError` or
+  `requests.RequestException` keep working.
+- Every client method now declares the shape it returns. The 31 methods that returned plain
+  dictionaries (profile, sentiment, chart bars, fundamentals, short interest and float, analyst
+  consensus, coverage and calls, Market Mood, story detail, metrics and more) are annotated with
+  `TypedDict`s naming each key, and `get_tracker()` declares `PreviewResult[TrackerSnapshot]`.
+  New exported types include `StockProfile`, `StockSentiment`, `ChartDataPoint`,
+  `AnalystConsensus`, `MarketMood`, `StoryDetail`, `HistoricalRevenue` and `ServingMetric`;
+  `InstitutionDetail` gains `successor`, `predecessors` and typed `optionPositions`.
+  `get_stock_metrics_breakdown()` keeps `Dict[str, Any]` until its response is documented.
+- `AnalystEarningsSurprise` declares `surpriseFlag` (`"SIGN_FLIP"` or `"OUTSIZED"` when the
+  surprise percent is withheld).
+
+### Changed
+
+- Dropped connections and timeouts are retried. A failure with no response is retried up to
+  `max_retries` times with the same backoff as a server error (about 1, 2 and 4 seconds, plus
+  up to a second of jitter), then raised as `NetworkError` with "(gave up after N attempts)"
+  in its message. Before, it escaped at once as a raw `requests` exception. With the default
+  `max_retries=3`, a machine that cannot reach the API now takes 7 to 10 seconds to fail
+  instead of failing at once, and a server that never answers takes up to four times `timeout`
+  plus the backoff (about two minutes at the default 30 seconds). A request that timed out
+  waiting for its response is sent again; the only non-GET calls are the read-only screener
+  runs. Pass `max_retries=0` to fail at once.
+- Handlers that caught the narrower `requests` errors no longer match: a timeout used to arrive
+  as `requests.exceptions.Timeout`, a proxy failure as `ProxyError`, a TLS failure as
+  `SSLError` and a body cut off mid-read as `ChunkedEncodingError`. Catch `NetworkError` and
+  check `code` (`"timeout"`, `"proxy_error"`, `"ssl_error"`) instead.
+- `get_earnings_calendar(week=, time=)`, `list_institutions(sort=)` and
+  `get_documents_by_source(sort=)` are typed to the values the API accepts, as `Literal`s. A
+  type checker now flags a plain `str` variable passed there; pass a literal or annotate the
+  variable with the `Literal` type.
+
+The consensus types declare each moment once, in epoch seconds: `updatedAtEpoch` on
+`AnalystConsensus` and `observedAtEpoch` on a consensus history point. The ISO strings the API
+sends beside them, `updatedAt` and `observedAt`, stay readable with `.get()`.
+
+Nothing in the typing changes runtime values: the methods return the same plain dictionaries,
+and keys a type does not declare are still there. A type checker sees more: a result assigned to
+a `Dict[str, Any]` variable or passed where a `Dict[str, Any]` is expected, or a key set on it,
+is now an error. Annotate results with the new types or `Mapping[str, Any]`, and read keys a
+type does not declare with `.get()`.
+
 ## 0.84.0
 
 ### Added
