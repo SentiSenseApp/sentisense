@@ -57,11 +57,7 @@ TYPE_FOR_TABLE = {
 
 # Documented fields not declared yet. They are still readable: the client returns every
 # key the API sends. Remove a name here when you declare it; the test fails until you do.
-NOT_YET_DECLARED = {
-    ESTIMATES: {
-        "surprises[]": ["surpriseFlag"],
-    },
-}
+NOT_YET_DECLARED: dict = {}
 
 CASES = [
     (endpoint["endpoint"], table, documented)

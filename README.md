@@ -426,7 +426,7 @@ Older copies of this README, cached by search engines and AI tools, list methods
 | `get_sentiment`, `get_sentiment_by_source`, `get_average_sentiment` | `get_metrics` or `get_metrics_distribution` with `metric_type="sentiment"`, or `get_stock_sentiment(ticker)` for the headline picture | 0.29.0 |
 | `get_mentions`, `get_mention_count`, `get_mention_count_by_source` | `get_metrics` or `get_metrics_distribution` with `metric_type="mentions"` | 0.29.0 |
 | `get_kb_entity`, `get_all_kb_entities` | `get_popular_kb_entities()`, `get_stock_entities(ticker)` or `search_entities(q)` | 0.29.0, 0.30.0 |
-| `get_story` (listed by mistake, never shipped) | `get_story_detail(story_id)` | never existed |
+| `get_story` | `get_story_detail(story_id)` | 0.3.0 |
 
 ## Links
 

@@ -47,6 +47,7 @@ class AnalystEarningsSurprise(TypedDict, total=False):
     actualEps: Optional[float]
     surprisePercent: Optional[float]
     surprisePct: Optional[float]
+    surpriseFlag: Optional[str]  # SIGN_FLIP or OUTSIZED when surprisePct is withheld.
 
 
 class AnalystEstimate(TypedDict, total=False):
@@ -300,7 +301,7 @@ class SentimentSourceTone(TypedDict, total=False):
 
     source: str  # News, Reddit, X, YouTube or Substack.
     direction: str  # Bullish, Neutral or Bearish.
-    mentionShare: int  # Whole-number percent, not a fraction.
+    mentionShare: float  # Whole-number percent, not a fraction; sent as a number like 70.0.
     value: float  # Polarity in [-1, 1].
 
 
@@ -350,7 +351,7 @@ class StockSentiment(TypedDict, total=False):
     scoreSparkline: List[float]  # Daily Score series.
     mentions: Optional[int]  # Latest New York daily bucket with data.
     mentionsAvg30d: float
-    socialDominance: float  # Fraction, not a percent.
+    socialDominance: Optional[float]  # Fraction, not a percent; None when there is no reading.
     bySource: List[SentimentSourceTone]
     relatedTickers: List[SentimentRelatedTicker]
     drivers: List[SentimentDriver]
@@ -624,7 +625,6 @@ class AnalystConsensus(TypedDict, total=False):
     hold: int
     sell: int
     strongSell: int
-    updatedAt: Optional[str]  # ISO-8601 UTC instant, whole seconds.
     updatedAtEpoch: Optional[int]  # Epoch seconds.
 
 
@@ -637,7 +637,6 @@ class AnalystConsensusHistoryPoint(TypedDict, total=False):
     """
 
     snapshotDate: str  # ISO calendar day, YYYY-MM-DD, America/New_York.
-    observedAt: str  # ISO-8601 UTC instant, whole seconds.
     observedAtEpoch: int  # Epoch seconds.
     source: str
     countsObserved: bool
@@ -954,7 +953,7 @@ class StoryRelatedEntity(TypedDict, total=False):
     ticker: Optional[str]
     type: str
     isPrimary: bool
-    frequency: int
+    frequency: Optional[int]
 
 
 class StoryTimelineEntry(TypedDict, total=False):
@@ -990,11 +989,11 @@ class StoryDetail(TypedDict, total=False):
     aiConfidence: Optional[float]
     clusterSize: int  # Number of source articles.
     sourcesList: List[str]
-    primaryCategory: str
+    primaryCategory: Optional[str]
     primaryEventType: str
     eventTypes: List[StoryEventTypeShare]
     publishersList: List[str]
-    primaryPublisher: str
+    primaryPublisher: Optional[str]
     topPublishers: List[str]
     tickers: List[str]
     displayTickers: List[str]  # For display only; read symbols from tickers.
@@ -1025,6 +1024,7 @@ class ServingMetricValue(TypedDict, total=False):
     value: Union[float, ServingMetricScalar]
     type: str
     valueType: str
+    properties: Dict[str, Any]  # Per-metric extras where one exists, e.g. bull, bear, directional.
 
 
 class ServingMetric(TypedDict, total=False):
@@ -1052,9 +1052,9 @@ class MetricDistribution(TypedDict, total=False):
     metricType: str
     timestamp: int  # Epoch milliseconds: when the distribution was computed.
     dimension: str
-    dimensionDisplayName: str
+    dimensionDisplayName: Optional[str]
     distribution: Dict[str, float]
-    granularity: str
+    granularity: Optional[str]
     valueType: str  # SHARE_PERCENT or MEAN.
 
 
