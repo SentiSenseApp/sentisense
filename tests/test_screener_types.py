@@ -282,6 +282,22 @@ class TestRowFreshnessAndRating:
         assert res.results[0].priceAsOf is None
 
 
+class TestRowMentionCounts:
+    def test_rows_keep_the_three_day_mention_counts(self, client):
+        payload = {"matched": 3, "limit": 3, "results": [
+            {"ticker": "EXMP", "mentionVelocity": -0.4, "mentionsLast3D": 6, "mentionsPrior3D": 10},
+            {"ticker": "EXMPN", "mentionVelocity": None, "mentionsLast3D": None, "mentionsPrior3D": None},
+            {"ticker": "EXMPO", "mentionVelocity": 0.1},
+        ]}
+        with patch.object(client.session, "post", return_value=_mock_response(payload)):
+            res = client.run_screen({"filters": []})
+        counted, no_history, older_server = res.results
+        assert (counted.mentionsLast3D, counted.mentionsPrior3D) == (6, 10)
+        assert (no_history.mentionsLast3D, no_history.mentionsPrior3D) == (None, None)
+        # A row from a server older than the two fields parses with both None.
+        assert (older_server.mentionsLast3D, older_server.mentionsPrior3D) == (None, None)
+
+
 class TestRunEtfScreen:
     def test_hits_the_etf_path_and_parses_rows(self, client):
         payload = {

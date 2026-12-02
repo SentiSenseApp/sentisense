@@ -5349,6 +5349,13 @@ class ScreenerRow(APIModel):
     socialDominance: Optional[float] = None
     mentionShare: Optional[float] = None
     mentionVelocity: Optional[float] = None
+    mentionsLast3D: Optional[int] = None
+    """Mentions over the last 3 complete New York days, the newer count ``mentionVelocity``
+    compares. ``None`` for a stock with no mention history, ``0`` for one with history but no
+    mentions in the window, and ``None`` on rows from a server older than the field."""
+    mentionsPrior3D: Optional[int] = None
+    """Mentions over the 3 days before those. ``mentionVelocity`` is ``None`` when this is
+    below 10. Neither count is filterable."""
     dominanceChange: Optional[float] = None
     marketCap: Optional[int] = None
     currentPrice: Optional[float] = None
