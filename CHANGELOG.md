@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.86.0
+
+### Added
+
+- `get_popular_entities()` returns the most-followed people, products and companies, typed by
+  the new `OntologyEntity`. It reads `GET /api/v1/ontology/entities/popular`.
+
+### Changed
+
+- `search_entities(q, type=None, limit=None)` keeps its name and arguments and now reads
+  `GET /api/v1/ontology/entities/search`. `/api/v1/kb` is the earlier name for these routes; it
+  still works and is deprecated.
+
+### Deprecated
+
+- `get_popular_kb_entities()` is the earlier name of `get_popular_entities()`. It still works,
+  returns the same rows and emits a `DeprecationWarning`.
+- `KBEntity` is the earlier name of `OntologyEntity` and stays exported as an alias of the same
+  type.
+
 ## 0.85.0
 
 ### Added

@@ -7,6 +7,7 @@ import random
 import re
 import socket
 import time
+import warnings
 from dataclasses import dataclass
 from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence, Type, TypeVar, Union
 from urllib.parse import quote, urlsplit
@@ -111,9 +112,9 @@ from sentisense.types import (
     HistoricalRevenue,
     InstitutionDetail,
     InstitutionList,
-    KBEntity,
     MarketMood,
     MetricDistribution,
+    OntologyEntity,
     PoliticianDirectory,
     ServingMetric,
     ShortInterest,
@@ -2817,10 +2818,10 @@ class SentiSenseClient:
             self._get(f"/api/v1/analyst/people/{_segment(slug, 'slug')}/calls", params=params).json(),
         )
 
-    # ── Knowledge Base (KB) endpoints ───────────────────────────
+    # ── Ontology endpoints ──────────────────────────────────────
 
-    def get_popular_kb_entities(self) -> List[KBEntity]:
-        """Get popular KB entities (useful for search suggestions).
+    def get_popular_entities(self) -> List[OntologyEntity]:
+        """Get popular ontology entities (useful for search suggestions).
 
         Each entry carries ``urlSlug`` (the entity's public handle; pass it to
         :meth:`get_metrics`), ``displayName``, ``type`` and the nullable
@@ -2830,7 +2831,19 @@ class SentiSenseClient:
         Deprecated: not a stable public identifier. Use ``urlSlug`` to refer to an
         entity.
         """
-        return self._get("/api/v1/kb/entities/popular").json()
+        return self._get("/api/v1/ontology/entities/popular").json()
+
+    def get_popular_kb_entities(self) -> List[OntologyEntity]:
+        """Deprecated: use :meth:`get_popular_entities`, which returns the same rows.
+
+        Emits a ``DeprecationWarning`` and calls :meth:`get_popular_entities`.
+        """
+        warnings.warn(
+            "get_popular_kb_entities() is deprecated; use get_popular_entities()",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.get_popular_entities()
 
     def search_entities(
         self, q: str, type: Optional[str] = None, limit: Optional[int] = None
@@ -2865,7 +2878,7 @@ class SentiSenseClient:
         if limit is not None:
             params["limit"] = limit
         return self._parse_list(
-            self._get("/api/v1/kb/entities/search", params=params).json(), EntitySearchResult
+            self._get("/api/v1/ontology/entities/search", params=params).json(), EntitySearchResult
         )
 
     # ── ETF endpoints ───────────────────────────────────────────
@@ -3191,10 +3204,10 @@ class SentiSenseClient:
         hours: Optional[int] = None,
         limit: Optional[int] = None,
     ) -> DocumentSearchResponse:
-        """Get documents for a knowledge base entity.
+        """Get documents for an ontology entity.
 
         Args:
-            entity_id: KB entity ID.
+            entity_id: Ontology entity id.
             source: Filter by source: "news", "reddit", "x", "substack", or "youtube".
             days: Look back N days.
             hours: Look back N hours.

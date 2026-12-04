@@ -174,6 +174,7 @@ def mistakes(client: SentiSenseClient) -> None:
     client.get_analyst_coverage("AAPL").data["firms"]
     client.get_analyst_profile("dan-ives").data["firm"]
     client.get_analyst_calls("dan-ives").data[0]["target"]
+    client.get_popular_entities()[0]["slug"]
     client.get_popular_kb_entities()[0]["slug"]
     client.get_market_mood()["score"]
     client.get_story_detail("c1")["body"]

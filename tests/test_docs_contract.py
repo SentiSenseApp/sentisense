@@ -65,7 +65,8 @@ class TestReadmeMethodTables:
         "/api/v1/stocks/descriptions": "get_stock_descriptions",
         "/api/v1/stocks/popular": "get_popular_stocks",
         "/api/v1/stocks/popular/detailed": "get_popular_stocks_detailed",
-        "/api/v1/kb/entities/search": "search_entities",
+        "/api/v1/ontology/entities/search": "search_entities",
+        "/api/v1/ontology/entities/popular": "get_popular_entities",
         "/api/v1/stocks/{ticker}/metrics/{metricType}/breakdown": "get_stock_metrics_breakdown",
     }
 
@@ -251,7 +252,7 @@ class TestEntityShapeDocs:
 class TestEntityIdDeprecationDocs:
     """Entity rows carry ``id`` and ``urlSlug``; only the slug is the public handle."""
 
-    @pytest.mark.parametrize("method", ["get_stock_entities", "get_popular_kb_entities"])
+    @pytest.mark.parametrize("method", ["get_stock_entities", "get_popular_entities"])
     def test_id_is_marked_deprecated_next_to_url_slug(self, method):
         doc = getattr(SentiSenseClient, method).__doc__ or ""
         assert "``urlSlug``" in doc

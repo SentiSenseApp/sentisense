@@ -851,8 +851,8 @@ class AnalystCall(TypedDict, total=False):
     newsPublisher: Optional[str]
 
 
-class KBEntity(TypedDict, total=False):
-    """A popular entity, from :meth:`SentiSenseClient.get_popular_kb_entities`.
+class OntologyEntity(TypedDict, total=False):
+    """A popular ontology entity, from :meth:`SentiSenseClient.get_popular_entities`.
 
     Address it by ``urlSlug`` and label it with ``displayName``. ``id`` is deprecated:
     it is not a stable public identifier.
@@ -863,6 +863,10 @@ class KBEntity(TypedDict, total=False):
     type: str  # PERSON, ORGANIZATION, ...
     urlSlug: Optional[str]
     relatedStock: Optional[str]  # Ticker of the most closely associated stock.
+
+
+KBEntity = OntologyEntity
+"""Deprecated alias of :class:`OntologyEntity`, the earlier name of the same type."""
 
 
 class MarketMoodSignal(TypedDict, total=False):
@@ -1646,7 +1650,7 @@ class StockGraph(APIModel):
         ), data)
 
 
-# ── Knowledge base types ────────────────────────────────────
+# ── Ontology types ──────────────────────────────────────────
 
 
 @dataclass
@@ -4138,7 +4142,7 @@ class StockRating(APIModel):
 
     ticker: Optional[str] = None
     kbEntityId: Optional[str] = None
-    """The stock's knowledge base id, e.g. ``"kb/company/1"``. Addresses the metrics
+    """The stock's ontology id, e.g. ``"kb/company/1"``. Addresses the metrics
     time series without a second lookup."""
     rated: bool = False
     """Whether a grade exists for this stock on ``asOf``. Branch on this."""

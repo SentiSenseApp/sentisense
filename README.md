@@ -382,14 +382,16 @@ for row in res.results:
 
 Tracker rows keep any column we don't type yet, so `row.get("marketCap")` works. [Market Mood API docs](https://sentisense.ai/docs/api/market-mood/), [Trackers API docs](https://sentisense.ai/docs/api/trackers/)
 
-### Knowledge base
+<a id="knowledge-base"></a>
+
+### Ontology
 
 | Method | Description |
 |--------|-------------|
-| `get_popular_kb_entities()` | The most-followed people, products and companies |
+| `get_popular_entities()` | The most-followed people, products and companies |
 | `search_entities(q, type=None, limit=None)` | Find a person, company, product or topic by name, with the `urlSlug` that `get_metrics` takes |
 
-[Entities API docs](https://sentisense.ai/docs/api/entities/)
+`get_popular_kb_entities()` and the `KBEntity` type are the earlier names of `get_popular_entities()` and `OntologyEntity`; they still work and are deprecated. `/api/v1/kb` is the earlier name for these routes; it still works and is deprecated. [Ontology API docs](https://sentisense.ai/docs/api/ontology/)
 
 ## Error Handling
 
@@ -426,7 +428,7 @@ Older copies of this README, cached by search engines and AI tools, list methods
 |------------|-------------|------------|
 | `get_sentiment`, `get_sentiment_by_source`, `get_average_sentiment` | `get_metrics` or `get_metrics_distribution` with `metric_type="sentiment"`, or `get_stock_sentiment(ticker)` for the headline picture | 0.29.0 |
 | `get_mentions`, `get_mention_count`, `get_mention_count_by_source` | `get_metrics` or `get_metrics_distribution` with `metric_type="mentions"` | 0.29.0 |
-| `get_kb_entity`, `get_all_kb_entities` | `get_popular_kb_entities()`, `get_stock_entities(ticker)` or `search_entities(q)` | 0.29.0, 0.30.0 |
+| `get_kb_entity`, `get_all_kb_entities` | `get_popular_entities()`, `get_stock_entities(ticker)` or `search_entities(q)` | 0.29.0, 0.30.0 |
 | `get_story` | `get_story_detail(story_id)` | 0.3.0 |
 
 ## Links

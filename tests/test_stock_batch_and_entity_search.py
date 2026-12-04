@@ -39,14 +39,14 @@ class TestSearchEntities:
     def test_sends_only_the_query_by_default(self, mock_get, client):
         mock_get.return_value = _mock_response([])
         client.search_entities("pelosi")
-        mock_get.assert_called_once_with("/api/v1/kb/entities/search", params={"q": "pelosi"})
+        mock_get.assert_called_once_with("/api/v1/ontology/entities/search", params={"q": "pelosi"})
 
     @patch.object(SentiSenseClient, "_get")
     def test_passes_type_and_limit(self, mock_get, client):
         mock_get.return_value = _mock_response([])
         client.search_entities("pelosi", type="person", limit=3)
         mock_get.assert_called_once_with(
-            "/api/v1/kb/entities/search",
+            "/api/v1/ontology/entities/search",
             params={"q": "pelosi", "type": "person", "limit": 3},
         )
 

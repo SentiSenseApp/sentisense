@@ -216,15 +216,30 @@ class TestStockEndpoints:
         assert result["shortVolume"] == 500000
 
 
-class TestKbEndpoints:
+class TestOntologyEndpoints:
+    ROWS = [{"id": "e-1", "displayName": "Apple Inc.", "type": "COMPANY", "urlSlug": "apple"}]
+
     @patch.object(SentiSenseClient, "_get")
-    def test_get_popular_kb_entities(self, mock_get, client):
-        mock_get.return_value = _mock_response(
-            json_data=[{"entityId": "kb/company/1", "name": "Apple Inc."}]
-        )
-        result = client.get_popular_kb_entities()
-        mock_get.assert_called_once_with("/api/v1/kb/entities/popular")
-        assert result[0]["entityId"] == "kb/company/1"
+    def test_get_popular_entities(self, mock_get, client):
+        mock_get.return_value = _mock_response(json_data=self.ROWS)
+        result = client.get_popular_entities()
+        mock_get.assert_called_once_with("/api/v1/ontology/entities/popular")
+        assert result[0]["urlSlug"] == "apple"
+
+    @patch.object(SentiSenseClient, "_get")
+    def test_get_popular_kb_entities_is_a_deprecated_alias(self, mock_get, client):
+        mock_get.return_value = _mock_response(json_data=self.ROWS)
+        with pytest.warns(DeprecationWarning, match="get_popular_entities"):
+            result = client.get_popular_kb_entities()
+        mock_get.assert_called_once_with("/api/v1/ontology/entities/popular")
+        assert result == self.ROWS
+
+    def test_kb_entity_type_is_the_ontology_entity_type(self):
+        import sentisense
+        from sentisense.types import KBEntity, OntologyEntity
+
+        assert KBEntity is OntologyEntity
+        assert sentisense.KBEntity is sentisense.OntologyEntity
 
     def test_get_all_kb_entities_removed(self, client):
         assert not hasattr(client, "get_all_kb_entities")
