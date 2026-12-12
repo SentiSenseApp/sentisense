@@ -4373,8 +4373,8 @@ class FundamentalsStatement(TypedDict, total=False):
     present only on a period served from an SEC-backed record and are absent, not
     ``None``, on every other period, so read them with ``.get()``. ``source`` is
     ``"SEC"`` when at least one line comes from the company's own SEC filing,
-    ``"PROVIDER"`` when every line comes from the data provider and ``"CURATED"``
-    when a reviewed correction set the row. ``lineSources`` lists the SEC-sourced
+    ``"CURATED"`` when a reviewed correction set the row, and ``""`` (an empty
+    string) when no line comes from the company's SEC filing. ``lineSources`` lists the SEC-sourced
     lines only, keyed by field name; a line not listed came from the data provider.
     ``sourceRef`` (an accession number) and ``secFiled`` (ISO date) name the newest
     filing behind those lines and are present only when ``lineSources`` is.

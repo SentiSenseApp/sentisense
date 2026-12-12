@@ -1090,8 +1090,8 @@ class SentiSenseClient:
 
         Provenance: a period served from an SEC-backed record carries ``source``
         (``"SEC"`` when at least one line comes from the company's own SEC filing,
-        ``"PROVIDER"`` when every line comes from the data provider, ``"CURATED"``
-        when a reviewed correction set the row), ``lineSources`` (the SEC-sourced
+        ``"CURATED"`` when a reviewed correction set the row, ``""`` when no line
+        comes from the company's SEC filing), ``lineSources`` (the SEC-sourced
         lines only, keyed by field name, each ``{"source", "accession", "filed"}``),
         and ``sourceRef`` and ``secFiled`` naming the newest filing behind those
         lines. The four keys are absent, not ``None``, on every other period, so

@@ -12,6 +12,8 @@
 - `search_entities(q, type=None, limit=None)` keeps its name and arguments and now reads
   `GET /api/v1/ontology/entities/search`. `/api/v1/kb` is the earlier name for these routes; it
   still works and is deprecated.
+- A fundamentals period's `source` is `""` (an empty string) where it used to be `"PROVIDER"`:
+  no line on the period comes from the company's SEC filing. `"SEC"` and `"CURATED"` are unchanged.
 
 ### Deprecated
 

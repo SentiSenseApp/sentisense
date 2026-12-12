@@ -64,10 +64,10 @@ class TestResponse:
         line = period["lineSources"]["revenue"]
         assert line == {"source": "SEC", "accession": "0000000001-26-000002", "filed": "2026-11-04"}
 
-    def test_provider_period_has_source_but_no_line_list(self):
+    def test_non_sec_period_has_an_empty_source_but_no_line_list(self):
         result, _ = _call(FIXTURES["history"], "EXMP")
         period = result["periods"][1]
-        assert period["source"] == "PROVIDER"
+        assert period["source"] == ""
         for key in ("sourceRef", "secFiled", "lineSources"):
             assert key not in period
 
