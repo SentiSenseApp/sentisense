@@ -19,6 +19,9 @@
   returns the same rows and emits a `DeprecationWarning`.
 - `KBEntity` is the earlier name of `OntologyEntity` and stays exported as an alias of the same
   type.
+- `source` on `AnalystConsensusHistoryPoint` is deprecated. The API now always sends it as an
+  empty string; it stays in the type so existing code keeps working, and will be removed in a
+  future version. Stop reading it.
 
 ## 0.85.0
 

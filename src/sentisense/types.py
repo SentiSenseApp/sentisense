@@ -633,12 +633,13 @@ class AnalystConsensusHistoryPoint(TypedDict, total=False):
 
     ``targetMedian``, ``recommendationMean`` and the five rating counts are ``None`` in
     the free preview. ``countsObserved`` is ``False`` when the panel did not come back
-    that day and the counts are carried forward.
+    that day and the counts are carried forward. ``source`` is deprecated: it is always an
+    empty string, so do not read it. It will be removed in a future version.
     """
 
     snapshotDate: str  # ISO calendar day, YYYY-MM-DD, America/New_York.
     observedAtEpoch: int  # Epoch seconds.
-    source: str
+    source: str  # Deprecated, always "".
     countsObserved: bool
     currentPrice: Optional[float]
     targetLow: Optional[float]
