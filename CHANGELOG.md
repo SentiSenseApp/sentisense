@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.87.1
+
+### Deprecated
+
+- `source` on fundamentals periods.
+
 ## 0.87.0
 
 ### Added

@@ -4494,7 +4494,7 @@ class FundamentalsStatement(TypedDict, total=False):
     dataSource: Optional[str]  # Deprecated, always "".
     preIpoFiling: Optional[Dict[str, Any]]
     epsBasisRepair: Optional[Dict[str, Any]]
-    source: str
+    source: str  # Deprecated.
     sourceRef: str
     secFiled: str  # ISO calendar day, YYYY-MM-DD.
     lineSources: Dict[str, FundamentalsLineSource]
