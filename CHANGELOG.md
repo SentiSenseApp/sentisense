@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.87.0
+
+### Added
+
+- `get_metrics_mean_by(symbol, metric_type="sentiment", dimension="source", start_time=None,
+  end_time=None, weighting=None)` returns the mean of a metric per source, publisher or type as
+  a `Dict[str, float]`. `weighting="mentions"` weights each day by its mentions, so each mention
+  counts once. The `dimension` values are the new `MetricDimension` literal.
+- `get_metrics_baselines(symbol, metric_type)` returns the weekly historical and peer baselines
+  for a metric, typed by the new `MetricBaselines`, `MetricBaseline`, `MetricBaselineWeek`,
+  `MetricBaselineDay` and the `MetricBaselineType` literal. Baseline values are means over stored
+  rows, not the daily series' unit; the types' docstrings say how to compare them.
+
 ## 0.86.0
 
 ### Added

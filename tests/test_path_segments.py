@@ -14,7 +14,8 @@ Contracts gated here:
 * No request path in the client interpolates an argument without encoding it.
 
 ``get_metrics_slices`` has its own, stricter tests in ``test_metric_slices.py``, and so do
-``get_event_counts`` and ``get_headline_scores`` in ``test_news_counts.py``.
+``get_event_counts`` and ``get_headline_scores`` in ``test_news_counts.py``, and
+``get_metrics_mean_by`` and ``get_metrics_baselines`` in ``test_metric_mean_by_baselines.py``.
 """
 
 import inspect
@@ -310,7 +311,13 @@ SLOTS = [
 _SLOTS_PER_METHOD = Counter(row[0] for row in SLOTS)
 
 # Methods that also refuse an empty or whitespace-only argument, tested in their own files.
-_STRICT_METHODS = {"get_metrics_slices", "get_event_counts", "get_headline_scores"}
+_STRICT_METHODS = {
+    "get_metrics_slices",
+    "get_event_counts",
+    "get_headline_scores",
+    "get_metrics_mean_by",
+    "get_metrics_baselines",
+}
 
 
 def _fill(args, value):

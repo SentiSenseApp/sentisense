@@ -149,6 +149,8 @@ Figures are in the company's own currency (`reportedCurrency`), never converted.
 | `get_metrics_distribution(symbol, metric_type="mentions", dimension="source", start_time=None, end_time=None)` | One metric split by source |
 | `get_stock_metrics_breakdown(ticker, metric_type, start_time, end_time)` | One metric for a stock, split across the people, products and companies linked to it |
 | `get_metrics_slices(symbol, metric_type)` | The slice dimensions the API reports for a metric; today only the entity's type marker, so pass `"source"` to `get_metrics_distribution` directly |
+| `get_metrics_mean_by(symbol, metric_type="sentiment", dimension="source", start_time=None, end_time=None, weighting=None)` | One metric's mean per source, publisher or type; `weighting="mentions"` counts each mention once |
+| `get_metrics_baselines(symbol, metric_type)` | Weekly historical and peer baselines for a metric, in the stored-row unit rather than the daily series' unit |
 | `get_event_counts(symbol, days=None, from_date=None, to_date=None)` | What a stock's or entity's news headlines were about, per day: counts in seven event categories |
 | `get_market_event_counts(days=None, from_date=None, to_date=None)` | The same counts over every news headline in the market |
 | `get_headline_scores(symbol, days=None, from_date=None, to_date=None)` | How many of its headlines our models scored strongly for uncertainty, promotional framing and resolution stage, per day |

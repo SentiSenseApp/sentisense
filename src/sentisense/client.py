@@ -113,6 +113,8 @@ from sentisense.types import (
     InstitutionDetail,
     InstitutionList,
     MarketMood,
+    MetricBaselines,
+    MetricDimension,
     MetricDistribution,
     OntologyEntity,
     PoliticianDirectory,
@@ -3502,6 +3504,90 @@ class SentiSenseClient:
             f"/metric/{_segment(metric_type, 'metric_type', strict=True)}/slices"
         )
         return self._parse_list(self._get(path).json(), MetricSlice)
+
+    def get_metrics_mean_by(
+        self,
+        symbol: str,
+        metric_type: str = "sentiment",
+        dimension: MetricDimension = "source",
+        start_time: Optional[int] = None,
+        end_time: Optional[int] = None,
+        weighting: Optional[Literal["mentions"]] = None,
+    ) -> Dict[str, float]:
+        """Get the mean of a metric per source, publisher or type over a window.
+
+        Returns a flat dict of dimension value to mean, e.g. ``{"News": 0.42, "Reddit":
+        -0.05}``. For "sentiment" by "source" each value is that source's average polarity in
+        [-1, 1], the mean of its daily readings with each day counting once: the same numbers
+        :meth:`get_metrics_distribution` returns for "sentiment". Pass
+        ``weighting="mentions"`` to weight each day by its mentions instead, so each mention
+        counts once; values with fewer than 10 mentions in the window are then left out. A
+        window with no data returns ``{}``. Every API key can call it; each call counts
+        against your monthly quota.
+
+        Example::
+
+            by_source = client.get_metrics_mean_by("AAPL", "sentiment", "source", weighting="mentions")
+            print(max(by_source, key=by_source.get))
+
+        Args:
+            symbol: Stock ticker symbol (e.g. "AAPL") or entity urlSlug (e.g. "Nancy-Pelosi").
+            metric_type: Metric to average, e.g. "sentiment" (default) or "mentions".
+            dimension: What to group by: "source" (default), "publisher" or "type".
+            start_time: Start of window as epoch milliseconds. Omitted, it is 7 days ago.
+            end_time: End of window as epoch milliseconds. Omitted, it is now.
+            weighting: "mentions" (sentiment only) to count each mention once instead of
+                each day.
+
+        Raises:
+            ValueError: ``symbol``, ``metric_type`` or ``dimension`` is empty, whitespace
+                only, ``.`` or ``..``. No request is sent.
+        """
+        path = (
+            f"/api/v2/metrics/entity/{_segment(symbol, 'symbol', strict=True)}"
+            f"/metric/{_segment(metric_type, 'metric_type', strict=True)}"
+            f"/mean-by/{_segment(dimension, 'dimension', strict=True)}"
+        )
+        params: Dict[str, Any] = {}
+        if start_time is not None:
+            params["startTime"] = start_time
+        if end_time is not None:
+            params["endTime"] = end_time
+        if weighting is not None:
+            params["weighting"] = weighting
+        return self._get(path, params=params).json()
+
+    def get_metrics_baselines(self, symbol: str, metric_type: str) -> MetricBaselines:
+        """Get the weekly baselines for one stock or entity's metric.
+
+        Returns a :class:`~sentisense.types.MetricBaselines`: a historical baseline (the
+        entity against its own past) and a peer baseline (against comparable entities),
+        keyed ``"HISTORICAL_WEEKLY"`` and ``"PEER_WEEKLY"`` under ``baselines``. A type is
+        absent when no baseline has been computed for it yet, and ``availableBaselines``
+        lists the keys present. Read the units note on
+        :class:`~sentisense.types.MetricBaselineWeek` before comparing a baseline with a
+        daily reading: baseline values are means over stored rows, not the daily series'
+        unit. Every API key can call it; each call counts against your monthly quota.
+
+        Example::
+
+            b = client.get_metrics_baselines("AAPL", "sentiment")
+            for week in b["baselines"].get("HISTORICAL_WEEKLY", {}).get("weeklyData", []):
+                print(week["weekOf"], week["averageValue"])
+
+        Args:
+            symbol: Stock ticker symbol (e.g. "AAPL") or entity urlSlug (e.g. "Tim-Cook").
+            metric_type: Metric type key, e.g. "sentiment" or "mentions".
+
+        Raises:
+            ValueError: ``symbol`` or ``metric_type`` is empty, whitespace only, ``.`` or
+                ``..``. No request is sent.
+        """
+        path = (
+            f"/api/v2/metrics/entity/{_segment(symbol, 'symbol', strict=True)}"
+            f"/baselines/{_segment(metric_type, 'metric_type', strict=True)}"
+        )
+        return self._get(path).json()
 
     # ── News event counts and headline scores (v2 metrics) ────────
 

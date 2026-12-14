@@ -22,6 +22,7 @@ from typing import (
     Generic,
     Iterator,
     List,
+    Literal,
     Mapping,
     Optional,
     TypedDict,
@@ -1061,6 +1062,75 @@ class MetricDistribution(TypedDict, total=False):
     distribution: Dict[str, float]
     granularity: Optional[str]
     valueType: str  # SHARE_PERCENT or MEAN.
+
+
+#: What :meth:`SentiSenseClient.get_metrics_mean_by` groups a metric by: ``"source"``
+#: (News, Reddit, X, YouTube and the other tracked sources), ``"publisher"``, or ``"type"``
+#: (the entity's own reading, under the key ``"root"``). Case-sensitive.
+MetricDimension = Literal["source", "publisher", "type"]
+
+#: The two baselines :meth:`SentiSenseClient.get_metrics_baselines` can return.
+MetricBaselineType = Literal["HISTORICAL_WEEKLY", "PEER_WEEKLY"]
+
+
+class MetricBaselineDay(TypedDict, total=False):
+    """One day inside a :class:`MetricBaselineWeek`.
+
+    ``baselineValue`` is a mean over the metric rows stored for that day, breakdown rows
+    included, so it is not in the unit of :meth:`SentiSenseClient.get_metrics` (see
+    :class:`MetricBaselineWeek`).
+    """
+
+    dayOfWeek: str  # "MONDAY" through "SUNDAY".
+    baselineValue: float  # Mean of the day's stored rows, in the row unit.
+    dataPoints: int  # Stored rows behind baselineValue (rows, not days).
+    # True when enough data stands behind the value to read it as a baseline:
+    # at least 3 stored rows for a historical baseline, enough contributing peers for a peer one.
+    hasReliableData: bool
+
+
+class MetricBaselineWeek(TypedDict, total=False):
+    """One week of a :class:`MetricBaseline`.
+
+    Units: ``averageValue`` and each day's ``baselineValue`` are plain means over the metric
+    rows stored for the entity in that week or on that day, breakdown rows (per source and so
+    on) included. They are not in the unit of :meth:`SentiSenseClient.get_metrics`: for
+    ``"mentions"`` they typically sit several to more than ten times below the daily counts.
+    To judge whether a day is unusual, compare it with the metric's own trailing daily
+    values, such as the 30-day median from ``get_metrics``.
+    """
+
+    weekOf: str  # ISO week label, e.g. "2026-W50".
+    averageValue: float  # Mean of the week's stored rows, in the row unit.
+    dataPoints: int  # Stored rows behind averageValue (rows, not days).
+    weekStartTimestamp: int  # Epoch milliseconds.
+    dailyData: List[MetricBaselineDay]  # Only the days that have rows; may be absent.
+
+
+class MetricBaseline(TypedDict, total=False):
+    """One baseline series: the entity against its own past, or against comparable entities."""
+
+    metricType: str
+    baselineType: str  # HISTORICAL_WEEKLY or PEER_WEEKLY.
+    peerGroup: Optional[str]  # Peer group behind PEER_WEEKLY; None on HISTORICAL_WEEKLY.
+    weeklyData: List[MetricBaselineWeek]  # Oldest first.
+    lastUpdated: int  # Epoch milliseconds: when the baseline was last recomputed.
+
+
+class MetricBaselines(TypedDict, total=False):
+    """Weekly baselines for one entity's metric, from :meth:`SentiSenseClient.get_metrics_baselines`.
+
+    ``baselines`` maps ``"HISTORICAL_WEEKLY"`` and ``"PEER_WEEKLY"`` to a
+    :class:`MetricBaseline`; a type is absent when no baseline has been computed for it yet,
+    and ``availableBaselines`` lists the keys present (empty when none). ``showByDefault`` is
+    a display hint for charts.
+    """
+
+    metricType: str
+    availableBaselines: List[str]
+    defaultBaseline: str  # HISTORICAL_WEEKLY.
+    showByDefault: bool
+    baselines: Dict[str, MetricBaseline]
 
 
 # ── Base ────────────────────────────────────────────────────

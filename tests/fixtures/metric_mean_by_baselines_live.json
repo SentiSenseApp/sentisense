@@ -1,0 +1,98 @@
+{
+  "about": "Captured from the live API on 2026-12-13 (AAPL), trimmed to one week and two days per baseline.",
+  "baselines": {
+    "metricType": "sentiment",
+    "defaultBaseline": "HISTORICAL_WEEKLY",
+    "baselines": {
+      "HISTORICAL_WEEKLY": {
+        "metricType": "sentiment",
+        "baselineType": "HISTORICAL_WEEKLY",
+        "peerGroup": null,
+        "weeklyData": [
+          {
+            "weekOf": "2026-W49",
+            "averageValue": 0.1846011281209785,
+            "dataPoints": 65,
+            "weekStartTimestamp": 1795996800000,
+            "dailyData": [
+              {
+                "dayOfWeek": "SATURDAY",
+                "baselineValue": 0.3524205756337426,
+                "dataPoints": 33,
+                "dayName": "Saturday",
+                "hasReliableData": true
+              },
+              {
+                "dayOfWeek": "SUNDAY",
+                "baselineValue": 0.011537322873440546,
+                "dataPoints": 32,
+                "dayName": "Sunday",
+                "hasReliableData": true
+              }
+            ]
+          }
+        ],
+        "lastUpdated": 1796924572547,
+        "ttlDays": 30
+      },
+      "PEER_WEEKLY": {
+        "metricType": "sentiment",
+        "baselineType": "PEER_WEEKLY",
+        "peerGroup": "peers",
+        "weeklyData": [
+          {
+            "weekOf": "2026-W50",
+            "averageValue": 0.18666619108663376,
+            "dataPoints": 369,
+            "weekStartTimestamp": 1796601600000,
+            "dailyData": [
+              {
+                "dayOfWeek": "MONDAY",
+                "baselineValue": 0.3156032503227391,
+                "dataPoints": 99,
+                "dayName": "Monday",
+                "hasReliableData": true
+              },
+              {
+                "dayOfWeek": "TUESDAY",
+                "baselineValue": 0.20374255950364892,
+                "dataPoints": 110,
+                "dayName": "Tuesday",
+                "hasReliableData": true
+              }
+            ]
+          }
+        ],
+        "lastUpdated": 1796924572547,
+        "ttlDays": 30
+      }
+    },
+    "availableBaselines": [
+      "HISTORICAL_WEEKLY",
+      "PEER_WEEKLY"
+    ],
+    "showByDefault": true
+  },
+  "baselinesEmpty": {
+    "metricType": "sentisense",
+    "defaultBaseline": "HISTORICAL_WEEKLY",
+    "baselines": {},
+    "availableBaselines": [],
+    "showByDefault": true
+  },
+  "meanBySource": {
+    "Reddit": -0.07308489809893877,
+    "Hacker News": -0.2968253968253968,
+    "News": 0.2928704629117996,
+    "X": 0.09879796174870994,
+    "Substack": -0.04166666666666667,
+    "YouTube": 0.06317263747604304
+  },
+  "meanBySourceWeighted": {
+    "Reddit": -0.08901515151515152,
+    "Hacker News": -0.35,
+    "News": 0.3129251700680272,
+    "X": 0.10276073619631902,
+    "YouTube": 0.1111111111111111
+  }
+}
