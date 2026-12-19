@@ -20,7 +20,7 @@ import pytest
 
 import sentisense.types as T
 from sentisense import SentiSenseClient
-from sentisense.types import PreviewResult, StockPrice, Story, StoryCluster
+from sentisense.types import InsiderTrade, PreviewResult, StockPrice, Story, StoryCluster
 
 UNKNOWN = "zzUnknown"
 MARKER = "zz-marker"
@@ -299,3 +299,16 @@ class TestPreviewResultPassThrough:
             ranked = client.get_ranked_earnings()
         assert ranked.reported.rows[0][UNKNOWN] == 1
         assert ranked.reported.get(UNKNOWN) == 2
+
+
+def test_price_expiration_and_plan_purchase_are_declared():
+    price = StockPrice.from_dict({"expiresEpochSecond": 1792512000})
+    assert price.expiresEpochSecond == 1792512000
+    assert "expiresEpochSecond" not in price.extra_fields
+    assert StockPrice().expiresEpochSecond is None
+
+    for flag in (True, False):
+        trade = InsiderTrade.from_dict({"isPlanPurchase": flag})
+        assert trade.isPlanPurchase is flag
+        assert "isPlanPurchase" not in trade.extra_fields
+    assert InsiderTrade().isPlanPurchase is None

@@ -1429,6 +1429,8 @@ class StockPrice(APIModel):
     delistedDate: Optional[str] = None
     # Why it delisted: "acquired", "take_private", "bankruptcy", "exchange_rule", "merged".
     delistingReason: Optional[str] = None
+    # Cache expiration in Unix epoch seconds.
+    expiresEpochSecond: Optional[int] = None
 
 
 @dataclass
@@ -2301,6 +2303,8 @@ class InsiderTrade(APIModel):
     sharesOwnedAfter: Optional[int] = None
     directOwnership: bool = True
     rule10b51: bool = False
+    # True when a plan bought the shares on the insider’s behalf (code P).
+    isPlanPurchase: Optional[bool] = None
 
 
 @dataclass
