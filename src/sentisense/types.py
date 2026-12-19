@@ -1282,6 +1282,10 @@ class PreviewResult(Generic[T]):
     ``PRO_REQUIRED`` preview it may also carry ``sampleTickers``, a list of the
     sample companies whose full data a free key can read.
 
+    ``.withheld_fields`` (wire key ``withheldFields``) lists the sorted, distinct
+    paths the Free preview masked, omitted or shortened, such as ``data.kpis``.
+    An empty list means nothing was withheld. An absent field gives ``None``.
+
     ``.sample_company`` (wire key ``sampleCompany``) is ``True`` only when a free
     key received real, full data because the ticker is one of the sample
     companies, and ``None`` otherwise. It never marks placeholder data.
@@ -1298,6 +1302,8 @@ class PreviewResult(Generic[T]):
     ``result.data``, ``list(result)``, or ``for item in result`` over
     attribute access, since a list has no named fields to delegate to.
     """
+
+    withheld_fields: Optional[List[str]] = None
 
     if not TYPE_CHECKING:
         # Defaults for an object restored without these attributes, such as one pickled or
@@ -1318,6 +1324,7 @@ class PreviewResult(Generic[T]):
         upgrade: Optional[dict] = None,
         sample_company: Optional[bool] = None,
         dossier_allowance: Optional[DossierAllowance] = None,
+        withheld_fields: Optional[List[str]] = None,
     ):
         object.__setattr__(self, "_data", data)
         object.__setattr__(self, "is_preview", is_preview)
@@ -1326,6 +1333,7 @@ class PreviewResult(Generic[T]):
         object.__setattr__(self, "upgrade", upgrade)
         object.__setattr__(self, "sample_company", sample_company)
         object.__setattr__(self, "dossier_allowance", dossier_allowance)
+        object.__setattr__(self, "withheld_fields", withheld_fields)
 
     @property
     def data(self) -> T:
@@ -1962,8 +1970,12 @@ class EarningsSummariesResult(PreviewResult[List[EarningsQuarter]]):
         upgrade: Optional[dict] = None,
         ticker: Optional[str] = None,
         sample_company: Optional[bool] = None,
+        withheld_fields: Optional[List[str]] = None,
     ):
-        super().__init__(data, is_preview, preview_reason, total_count, upgrade, sample_company)
+        super().__init__(
+            data, is_preview, preview_reason, total_count, upgrade, sample_company,
+            withheld_fields=withheld_fields,
+        )
         object.__setattr__(self, "ticker", ticker)
 
 
@@ -3298,10 +3310,11 @@ class StockHoldersResult(PreviewResult[Dict[str, Any]]):
         requested_ticker: Optional[str] = None,
         resolution: Optional[str] = None,
         stored_ticker: Optional[str] = None,
+        withheld_fields: Optional[List[str]] = None,
     ):
         super().__init__(
             data, is_preview, preview_reason, total_count, upgrade, sample_company,
-            dossier_allowance,
+            dossier_allowance, withheld_fields=withheld_fields,
         )
         object.__setattr__(self, "requested_ticker", requested_ticker)
         object.__setattr__(self, "resolution", resolution)

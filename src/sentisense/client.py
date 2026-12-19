@@ -483,7 +483,7 @@ class SentiSenseClient:
         This strips the envelope, parses ``data``, and returns a
         :class:`~sentisense.types.PreviewResult` with ``.is_preview``,
         ``.preview_reason``, ``.total_count``, ``.upgrade``, ``.sample_company`` and
-        ``.dossier_allowance`` metadata.
+        ``.dossier_allowance`` metadata, plus ``.withheld_fields`` on Free previews.
         """
         is_preview = json_data.get("isPreview", False)
         preview_reason = json_data.get("previewReason")
@@ -505,7 +505,7 @@ class SentiSenseClient:
 
         return PreviewResult(
             parsed, is_preview, preview_reason, total_count, upgrade, sample_company,
-            dossier_allowance,
+            dossier_allowance, withheld_fields=json_data.get("withheldFields"),
         )
 
     # ── Stock endpoints ─────────────────────────────────────────
@@ -1383,6 +1383,7 @@ class SentiSenseClient:
             result.upgrade,
             result.sample_company,
             result.dossier_allowance,
+            withheld_fields=result.withheld_fields,
             requested_ticker=json_data.get("requestedTicker"),
             resolution=json_data.get("resolution"),
             stored_ticker=json_data.get("storedTicker"),
@@ -1812,6 +1813,7 @@ class SentiSenseClient:
             result.upgrade,
             ticker=json_data.get("ticker"),
             sample_company=result.sample_company,
+            withheld_fields=result.withheld_fields,
         )
 
     def get_recent_earnings(

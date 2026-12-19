@@ -163,6 +163,18 @@ def test_positional_construction_keeps_the_existing_arguments():
     assert OptionsSummary("2026-08-04", -0.12).listingStatus is None
 
 
+@pytest.mark.parametrize("method,data,paths", [
+    ("get_company_kpis", {"kpis": []}, ["data.kpis"]),
+    ("get_earnings_summaries", [], ["data"]),
+    ("get_stock_holders", {}, []),
+])
+def test_withheld_fields_survive_unwrapping(method, data, paths):
+    payload = {"isPreview": True, "previewReason": "PRO_REQUIRED", "data": data}
+    assert call_with_payload(method, payload, "EXMP").withheld_fields is None
+    payload["withheldFields"] = paths
+    assert call_with_payload(method, payload, "EXMP").withheld_fields == paths
+
+
 def test_sample_flag_survives_the_preview_envelope():
     payload = {
         "isPreview": False,
@@ -384,8 +396,6 @@ def test_new_fields_append_after_the_existing_positional_arguments():
 
 
 def test_preview_result_grew_at_its_end():
-    # The dossier allowance is the last constructor argument, so code that builds a
-    # result positionally binds every earlier argument as before.
     result = PreviewResult({"k": 1}, True, "PRO_REQUIRED", 5, {"plan": "PRO"}, True)
     assert result.total_count == 5
     assert result.upgrade == {"plan": "PRO"}
@@ -398,7 +408,7 @@ def test_preview_result_grew_at_its_end():
 
 # Metadata added to PreviewResult after its first release. An object pickled or cached by
 # an earlier version has no instance attribute for the ones that version lacked.
-_LATER_METADATA = ("total_count", "upgrade", "sample_company", "dossier_allowance")
+_LATER_METADATA = ("total_count", "upgrade", "sample_company", "dossier_allowance", "withheld_fields")
 
 
 def _full_result(data):
