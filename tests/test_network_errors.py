@@ -65,6 +65,10 @@ def _refused():
     return requests.exceptions.ConnectionError(MaxRetryError(None, "/x", reason=reason))
 
 
+def _reset():
+    return requests.exceptions.ConnectionError(ConnectionResetError(errno.ECONNRESET, "Connection reset"))
+
+
 def _dns_failure():
     reason = NewConnectionError(
         None, "Failed to resolve 'no-such-host.invalid' ([Errno 8] nodename nor servname provided)"
@@ -246,8 +250,31 @@ class TestWrapping:
 
 
 class TestRetries:
+    @pytest.mark.parametrize("failure,code", [(_refused, "ECONNREFUSED"), (_dns_failure, "ENOTFOUND")])
+    def test_connection_setup_fails_without_backoff(self, slept, failure, code):
+        original = failure()
+        client = _client([original] * 4)
+        with pytest.raises(NetworkError) as excinfo:
+            client.get_market_status()
+
+        assert len(client.calls) == 1
+        assert slept == []
+        assert excinfo.value.code == code
+        assert excinfo.value.__cause__ is original
+        assert "attempts" not in excinfo.value.message
+
+    @pytest.mark.parametrize("cause,detail", [
+        (ConnectionRefusedError("connect failed"), "Connection refused"),
+        (socket.gaierror("getaddrinfo failed"), "DNS lookup failed"),
+    ])
+    def test_explains_a_short_socket_error(self, slept, cause, detail):
+        client = _client([requests.exceptions.ConnectionError(cause)])
+        with pytest.raises(NetworkError, match=detail):
+            client.get_market_status()
+        assert slept == []
+
     def test_a_dropped_connection_is_retried_with_backoff(self, slept):
-        client = _client([_refused(), _response(200, {"status": "open"})], max_retries=3)
+        client = _client([_reset(), _response(200, {"status": "open"})], max_retries=3)
 
         assert client.get_market_status().status == "open"
         assert len(client.calls) == 2
@@ -272,7 +299,7 @@ class TestRetries:
         assert client.get_market_status().status == "open"
 
     def test_backoff_grows_and_the_last_failure_is_raised_with_the_attempt_count(self, slept):
-        client = _client([_refused(), _refused(), _refused()], max_retries=2)
+        client = _client([_reset(), _reset(), _reset()], max_retries=2)
 
         with pytest.raises(NetworkError) as excinfo:
             client.get_market_status()
@@ -283,7 +310,7 @@ class TestRetries:
         assert "(gave up after 3 attempts)" in excinfo.value.message
 
     def test_max_retries_zero_fails_at_once(self, slept):
-        client = _client([_refused()], max_retries=0)
+        client = _client([_reset()], max_retries=0)
 
         with pytest.raises(NetworkError) as excinfo:
             client.get_market_status()
@@ -293,7 +320,7 @@ class TestRetries:
         assert "attempts" not in excinfo.value.message
 
     def test_a_screener_run_is_retried_too(self, slept):
-        client = _client([_refused(), _response(200, {"results": [], "matched": 0})],
+        client = _client([_reset(), _response(200, {"results": [], "matched": 0})],
                          max_retries=1)
 
         client._request("post", "/api/v1/screener/execute", json={})

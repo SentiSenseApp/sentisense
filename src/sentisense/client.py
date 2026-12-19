@@ -153,9 +153,8 @@ _RETRY_AFTER_STATUSES = frozenset({429, 503})
 _QUOTA_EXCEEDED_CODE = "quota_exceeded"
 
 
-# Failures where no HTTP response arrived and a later attempt can succeed: DNS, refused or
-# dropped connections, proxies, TLS handshakes, timeouts, and a body cut off mid-read.
-_RETRYABLE_NETWORK_ERRORS = (
+# Failures where no usable HTTP response arrived, including a body cut off mid-read.
+_NETWORK_ERRORS = (
     requests.exceptions.ConnectionError,
     requests.exceptions.Timeout,
     requests.exceptions.ChunkedEncodingError,
@@ -184,6 +183,8 @@ def _network_code(exc: BaseException) -> str:
     if isinstance(exc, requests.exceptions.SSLError):
         return "ssl_error"
     for cause in _exception_chain(exc):
+        if isinstance(cause, ConnectionRefusedError):
+            return "ECONNREFUSED"
         if isinstance(cause, socket.gaierror):
             return "ENOTFOUND"
         if isinstance(cause, OSError) and isinstance(cause.errno, int):
@@ -239,10 +240,15 @@ def _network_reason(exc: BaseException) -> str:
 def _wrap_request_exception(exc: Exception, url: str, attempts: int) -> SentiSenseError:
     """The SentiSense error to raise for a ``requests`` exception, with the reason in its message."""
     host = urlsplit(url).netloc or url
-    if isinstance(exc, _RETRYABLE_NETWORK_ERRORS):
+    if isinstance(exc, _NETWORK_ERRORS):
         code = _network_code(exc)
         lead = "Timed out waiting for" if code == "timeout" else "Could not reach"
-        message = f"{lead} {host}: {_network_reason(exc)}"
+        reason = _network_reason(exc)
+        if code == "ENOTFOUND" and "resolve" not in reason.lower():
+            reason = f"DNS lookup failed. {reason}"
+        elif code == "ECONNREFUSED" and "refused" not in reason.lower():
+            reason = f"Connection refused. {reason}"
+        message = f"{lead} {host}: {reason}"
         if attempts > 1:
             message += f" (gave up after {attempts} attempts)"
         error = NetworkError(message, code=code)
@@ -401,16 +407,12 @@ class SentiSenseClient:
         for attempt in range(self.max_retries + 1):
             try:
                 resp = getattr(self.session, method)(url, **kwargs)
-            except _RETRYABLE_NETWORK_ERRORS as exc:
-                # No response arrived (DNS, refused or dropped connection, proxy, TLS,
-                # timeout). Retry with the same backoff as a server error, then raise it as
-                # a NetworkError, which ``except SentiSenseError`` catches. Other requests
-                # errors (an invalid URL or header) are configuration mistakes that retrying
-                # cannot fix, and propagate unchanged as before.
-                if attempt < self.max_retries:
-                    time.sleep(min(1.0 * (2 ** attempt), 60.0) + random.random())
-                    continue
-                raise _wrap_request_exception(exc, url, attempt + 1) from exc
+            except _NETWORK_ERRORS as exc:
+                failure = _wrap_request_exception(exc, url, attempt + 1)
+                if failure.code in ("ECONNREFUSED", "ENOTFOUND") or attempt >= self.max_retries:
+                    raise failure from exc
+                time.sleep(min(1.0 * (2 ** attempt), 60.0) + random.random())
+                continue
             if resp.ok:
                 return resp
             if _is_quota_exceeded(resp):

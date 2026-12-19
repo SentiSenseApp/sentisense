@@ -95,8 +95,9 @@ class NetworkError(SentiSenseError, requests.exceptions.ConnectionError):
     """Raised when a request got no HTTP response at all.
 
     A DNS failure, a refused or dropped connection, a proxy that refused the tunnel, a TLS
-    failure, or no answer within the client's ``timeout``. The client retries these up to
-    ``max_retries`` times with backoff, as it does a server error, before raising.
+    failure, or no answer within the client's ``timeout``. A failed DNS lookup or refused
+    connection raises immediately. Other network errors retry up to ``max_retries`` times
+    with backoff.
 
     ``status_code`` is ``None``, because no response arrived. ``code`` names the failure:
     ``"timeout"`` when no response arrived within ``timeout``, ``"proxy_error"`` when a proxy
