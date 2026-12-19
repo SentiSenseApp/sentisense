@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.88.0
+
+### Added
+
+- `StockPrice.expiresEpochSecond` gives the cache expiration in Unix seconds.
+  `InsiderTrade.isPlanPurchase` flags purchases made by a plan. Both fields are optional.
+- `PreviewResult.withheld_fields` lists paths masked, omitted or shortened in a Free preview.
+  An empty list means nothing was withheld. The value is `None` when the list is absent.
+
+### Fixed
+
+- Refused connections and failed DNS lookups now raise `NetworkError` immediately.
+  Timeouts, dropped connections, rate limits and server errors keep their existing retry behavior.
+
 ## 0.87.1
 
 ### Deprecated
