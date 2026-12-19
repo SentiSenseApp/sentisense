@@ -2315,7 +2315,7 @@ class InsiderTrade(APIModel):
     sharesOwnedAfter: Optional[int] = None
     directOwnership: bool = True
     rule10b51: bool = False
-    # True when a plan bought the shares on the insider’s behalf (code P).
+    # True when a plan bought the shares on the insider's behalf (code P).
     isPlanPurchase: Optional[bool] = None
 
 

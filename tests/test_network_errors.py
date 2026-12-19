@@ -69,11 +69,10 @@ def _reset():
     return requests.exceptions.ConnectionError(ConnectionResetError(errno.ECONNRESET, "Connection reset"))
 
 
-def _dns_failure():
-    reason = NewConnectionError(
-        None, "Failed to resolve 'no-such-host.invalid' ([Errno 8] nodename nor servname provided)"
-    )
-    reason.__cause__ = socket.gaierror(8, "nodename nor servname provided, or not known")
+def _dns_failure(code=socket.EAI_NONAME):
+    detail = "Temporary failure in name resolution" if code == socket.EAI_AGAIN else "Name or service not known"
+    reason = NewConnectionError(None, f"Failed to resolve 'no-such-host.invalid' ({detail})")
+    reason.__cause__ = socket.gaierror(code, detail)
     return requests.exceptions.ConnectionError(MaxRetryError(None, "/x", reason=reason))
 
 
@@ -250,6 +249,29 @@ class TestWrapping:
 
 
 class TestRetries:
+    def test_temporary_dns_failure_exhausts_retries_and_keeps_the_public_code(self, slept):
+        failures = [_dns_failure(socket.EAI_AGAIN) for _ in range(4)]
+        client = _client(failures)
+        with pytest.raises(NetworkError) as excinfo:
+            client.get_market_status()
+
+        assert len(client.calls) == 4
+        assert len(slept) == 3
+        assert excinfo.value.code == "ENOTFOUND"
+        assert excinfo.value.__cause__ is failures[-1]
+        assert "gave up after 4 attempts" in excinfo.value.message
+
+    def test_temporary_dns_failure_can_recover_on_the_last_retry(self, slept):
+        client = _client([
+            _dns_failure(socket.EAI_AGAIN),
+            _dns_failure(socket.EAI_AGAIN),
+            _response(200, {"status": "open"}),
+        ], max_retries=2)
+
+        assert client.get_market_status().status == "open"
+        assert len(client.calls) == 3
+        assert len(slept) == 2
+
     @pytest.mark.parametrize("failure,code", [(_refused, "ECONNREFUSED"), (_dns_failure, "ENOTFOUND")])
     def test_connection_setup_fails_without_backoff(self, slept, failure, code):
         original = failure()

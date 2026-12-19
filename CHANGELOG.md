@@ -11,7 +11,9 @@
 
 ### Fixed
 
-- Refused connections and failed DNS lookups now raise `NetworkError` immediately.
+- Refused connections and unknown hosts (`EAI_NONAME`) now raise `NetworkError` immediately.
+  Temporary DNS failures (`EAI_AGAIN`) still retry with backoff. Both DNS failures keep
+  the error code `ENOTFOUND`.
   Timeouts, dropped connections, rate limits and server errors keep their existing retry behavior.
 
 ## 0.87.1

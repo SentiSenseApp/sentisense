@@ -172,9 +172,8 @@ _POOL_PREFIX = re.compile(
 def _network_code(exc: BaseException) -> str:
     """A short name for a failure that got no response; see :class:`NetworkError`.
 
-    The same vocabulary as the Node SDK: ``"timeout"``, ``"proxy_error"``, ``"ssl_error"``,
-    the system error name (``"ENOTFOUND"`` for a DNS failure, ``"ECONNREFUSED"``,
-    ``"ECONNRESET"``), else ``"network_error"``.
+    DNS failures share the public code ``"ENOTFOUND"``, including a temporary
+    ``EAI_AGAIN`` after the client exhausts its retries.
     """
     if isinstance(exc, requests.exceptions.Timeout):
         return "timeout"
@@ -194,6 +193,14 @@ def _network_code(exc: BaseException) -> str:
                 name = name[3:] if name.startswith("WSAE") else name
                 return "timeout" if name == "ETIMEDOUT" else name
     return "network_error"
+
+
+def _is_temporary_dns_failure(exc: BaseException) -> bool:
+    """Check the resolver error behind ENOTFOUND to decide whether to retry."""
+    for cause in _exception_chain(exc):
+        if isinstance(cause, socket.gaierror):
+            return cause.errno == socket.EAI_AGAIN
+    return False
 
 
 def _exception_chain(exc: BaseException) -> List[BaseException]:
@@ -359,6 +366,9 @@ class HealthStatus:
 class SentiSenseClient:
     """Official Python client for the SentiSense market intelligence API.
 
+    Temporary DNS failures (``EAI_AGAIN``) retry up to ``max_retries`` times, three by
+    default. Unknown hosts (``EAI_NONAME``) and refused connections fail immediately.
+
     Usage::
 
         from sentisense import SentiSenseClient
@@ -409,7 +419,9 @@ class SentiSenseClient:
                 resp = getattr(self.session, method)(url, **kwargs)
             except _NETWORK_ERRORS as exc:
                 failure = _wrap_request_exception(exc, url, attempt + 1)
-                if failure.code in ("ECONNREFUSED", "ENOTFOUND") or attempt >= self.max_retries:
+                if failure.code == "ECONNREFUSED" or attempt >= self.max_retries:
+                    raise failure from exc
+                if failure.code == "ENOTFOUND" and not _is_temporary_dns_failure(exc):
                     raise failure from exc
                 time.sleep(min(1.0 * (2 ** attempt), 60.0) + random.random())
                 continue
