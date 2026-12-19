@@ -47,6 +47,10 @@ class TestReadmeMethodTables:
             "README documents methods the client does not have: %s" % missing
         )
 
+    def test_knowledge_base_anchor_lands_on_ontology(self, readme):
+        # The API docs link to #knowledge-base, the section's earlier name.
+        assert '<a id="knowledge-base"></a>\n\n### Ontology\n' in readme
+
     def test_get_story_is_not_advertised(self, readme):
         # The single-story endpoint is deliberately not wrapped. It was listed in the
         # method table for several releases and raised AttributeError on every call.

@@ -5640,14 +5640,20 @@ class UpgradeHint(TypedDict, total=False):
 
 
 def _parse_nested(cls: Type[T], data: dict, **children: Type[APIModel]) -> T:
-    """Decode named objects and arrays while preserving unknown keys at every depth."""
-    values = {k: v for k, v in data.items() if k in _declared_fields(cls)}
+    """Decode named objects and arrays while preserving unknown keys at every depth.
+
+    A null value leaves the field at its default, and null rows are skipped.
+    """
+    if data is None:
+        return None  # type: ignore[return-value]
+    known = _declared_fields(cls)
+    values = {k: v for k, v in data.items() if k in known and v is not None}
     for key, model in children.items():
         value = values.get(key)
         if isinstance(value, dict):
             values[key] = model.from_dict(value)
         elif isinstance(value, list):
-            values[key] = [model.from_dict(item) for item in value]
+            values[key] = [model.from_dict(item) for item in value if item is not None]
     return _with_extra(cls(**values), data)
 
 
@@ -5681,6 +5687,10 @@ class PulseAnomaly(APIModel):
     zscore: Optional[float] = None
     drivers: List[str] = field(default_factory=list)
 
+    @classmethod
+    def from_dict(cls, data: dict) -> "PulseAnomaly":
+        return _parse_nested(cls, data)
+
 
 @dataclass
 class PulseConfidence(APIModel):
@@ -5704,7 +5714,7 @@ class PulsePerDay(APIModel):
 @dataclass
 class PulseContributor(APIModel):
     driver: Optional[str] = None
-    change: Optional[float] = None
+    change: Optional[float] = None  # Percent: 12.0 means 12 percent.
     perDay: Optional[PulsePerDay] = None
 
     @classmethod
@@ -5715,7 +5725,7 @@ class PulseContributor(APIModel):
 @dataclass
 class PulseAttention(APIModel):
     trend: Optional[str] = None
-    change: Optional[float] = None
+    change: Optional[float] = None  # Percent: 12.0 means 12 percent.
     anomaly: Optional[PulseAnomaly] = None
     confidence: Optional[PulseConfidence] = None
     drivers: List[str] = field(default_factory=list)
@@ -5755,7 +5765,7 @@ class PulseTrendingRow(APIModel):
 
 @dataclass
 class PulseTrending(APIModel):
-    asOf: Optional[str] = None
+    asOf: Optional[str] = None  # ISO calendar day, YYYY-MM-DD.
     window: Optional[str] = None
     kind: Optional[str] = None
     rows: List[PulseTrendingRow] = field(default_factory=list)
@@ -5780,12 +5790,14 @@ class PulseTopPost(APIModel):
 
 @dataclass
 class PulseOfficialPosts(APIModel):
+    """One week of posts on an official account. Beta: the API may stop sending it without notice."""
+
     status: Optional[str] = None
     weekStart: Optional[int] = None  # Unix epoch seconds.
     weekEnd: Optional[int] = None  # Unix epoch seconds.
     posts: Optional[int] = None
     interactions: Optional[int] = None
-    change: Optional[float] = None
+    change: Optional[float] = None  # Percent: 12.0 means 12 percent.
     topPost: Optional[PulseTopPost] = None
 
     @classmethod
@@ -5797,7 +5809,7 @@ class PulseOfficialPosts(APIModel):
 class PulsePlatform(APIModel):
     platform: Optional[str] = None
     metric: Optional[str] = None
-    change: Optional[float] = None
+    change: Optional[float] = None  # Percent: 12.0 means 12 percent.
     series: Optional[List[Tuple[str, float]]] = None
 
     @classmethod
@@ -5834,14 +5846,14 @@ class PulseSocialProduct(APIModel):
 class PulseAccountMetric(APIModel):
     metric: Optional[str] = None
     value: Optional[float] = None
-    change: Optional[float] = None
+    change: Optional[float] = None  # Percent: 12.0 means 12 percent.
 
 
 @dataclass
 class PulseAccount(APIModel):
     platform: Optional[str] = None
     handle: Optional[str] = None
-    asOf: Optional[str] = None
+    asOf: Optional[str] = None  # ISO calendar day, YYYY-MM-DD.
     metrics: List[PulseAccountMetric] = field(default_factory=list)
 
     @classmethod
@@ -5852,7 +5864,7 @@ class PulseAccount(APIModel):
 @dataclass
 class PulseCompanySocial(APIModel):
     company: Optional[PulseCompany] = None
-    asOf: Optional[str] = None
+    asOf: Optional[str] = None  # ISO calendar day, YYYY-MM-DD.
     window: Optional[str] = None
     attention: Optional[PulseAttention] = None
     products: List[PulseSocialProduct] = field(default_factory=list)
@@ -5891,7 +5903,7 @@ class PulseEntityRow(APIModel):
     mentionsDaily: List[float] = field(default_factory=list)
     mentions7d: Optional[float] = None
     mentionsPrior7d: Optional[float] = None
-    wow: Optional[float] = None
+    wow: Optional[float] = None  # Fraction, not a percent: 1.27 means 127 percent.
     appReviewCount7d: Optional[int] = None
     appRating: Optional[float] = None
     sentiment: Optional[float] = None
@@ -5899,10 +5911,14 @@ class PulseEntityRow(APIModel):
     unpricedAttention: Optional[bool] = None
     description: Optional[str] = None
 
+    @classmethod
+    def from_dict(cls, data: dict) -> "PulseEntityRow":
+        return _parse_nested(cls, data)
+
 
 @dataclass
 class PulseEntities(APIModel):
-    asOf: Optional[str] = None
+    asOf: Optional[str] = None  # ISO 8601 timestamp, UTC.
     windowDays: Optional[int] = None
     meta: Optional[PulseMeta] = None
     rows: List[PulseEntityRow] = field(default_factory=list)
@@ -5925,11 +5941,11 @@ class PulseUnpricedAttention(APIModel):
 
 @dataclass
 class PulseStockProducts(APIModel):
-    asOf: Optional[str] = None
+    asOf: Optional[str] = None  # ISO 8601 timestamp, UTC.
     ticker: Optional[str] = None
     name: Optional[str] = None
     windowDays: Optional[int] = None
-    priceChange7d: Optional[float] = None
+    priceChange7d: Optional[float] = None  # Fraction, not a percent: -0.024 means -2.4 percent.
     meta: Optional[PulseMeta] = None
     unpricedAttention: List[PulseUnpricedAttention] = field(default_factory=list)
     products: List[PulseEntityRow] = field(default_factory=list)
@@ -5968,7 +5984,7 @@ class PulseDiscoveryRow(APIModel):
 
 @dataclass
 class PulseDiscoveries(APIModel):
-    asOf: Optional[str] = None
+    asOf: Optional[str] = None  # ISO 8601 timestamp, UTC.
     meta: Optional[PulseMeta] = None
     rows: List[PulseDiscoveryRow] = field(default_factory=list)
 
@@ -6070,7 +6086,13 @@ class EntityRelation(APIModel):
 
 @dataclass
 class EntityDetailRow(APIModel):
-    id: Optional[str] = None
+    """The requested entity, or one of its related entities with its ``relation``.
+
+    Address it by ``urlSlug`` and label it with ``displayName``. ``id`` is deprecated:
+    it is not a stable public identifier.
+    """
+
+    id: Optional[str] = None  # Deprecated: use urlSlug.
     iconUrl: Optional[str] = None
     displayName: Optional[str] = None
     type: Optional[str] = None
@@ -6139,7 +6161,7 @@ class WhatChangedFiling(APIModel):
     ticker: Optional[str] = None
     formType: Optional[str] = None
     accessionNo: Optional[str] = None
-    filedAt: Optional[str] = None
+    filedAt: Optional[str] = None  # ISO calendar day, YYYY-MM-DD.
     reportDate: Optional[str] = None
     section: Optional[str] = None
     materialityScore: Optional[float] = None

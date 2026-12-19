@@ -703,12 +703,15 @@ class SentiSenseClient:
         self, ticker: str, *, form: Optional[Literal["10-K", "10-Q"]] = None,
         limit: Optional[int] = None,
     ) -> WhatChanged:
-        """Consumer Pulse: compare product attention with changes in SEC risk factors.
+        """Compare the Risk Factors text of a company's SEC filings, each with the one before it.
 
-        This call compares filings of the same form, newest first. Filter by
-        10-K or 10-Q and request 1 to 12 filings (default 4). A preview omits
-        the detailed diff. Pulse measures attention to products as a signal for
-        public companies, not a list of things to buy.
+        Every row sets one 10-K or 10-Q against the previous filing of the same form,
+        newest first: how much the section changed, and excerpts of the passages added,
+        removed or rewritten. Pass ``form`` to keep one form and ``limit`` for 1 to 12
+        filings (default 4).
+
+        ``diff`` is ``None`` on a free preview and on the earliest filing held for a form.
+        A ticker outside coverage returns an empty list, not an error.
         """
         params: Dict[str, Any] = {}
         if form is not None:
@@ -2951,11 +2954,11 @@ class SentiSenseClient:
     # ── Ontology endpoints ──────────────────────────────────────
 
     def get_entity(self, entity_id: str) -> EntityDetail:
-        """Consumer Pulse: look up the entity behind brand mentions by urlSlug, not ticker.
+        """Get one ontology entity by its ``urlSlug``, not a ticker.
 
-        Get its profile, latest metrics and relationships. Pulse measures
-        attention to products as a signal for public companies, not a list
-        of things to buy.
+        Returns who or what it is, its curated profile, 7-day average metrics and up to
+        eight related entities, each with the relationship that ties it to this one. Find
+        a ``urlSlug`` with :meth:`search_entities`.
         """
         return EntityDetail.from_dict(self._get(
             f"/api/v1/ontology/entities/{_segment(entity_id, 'entity_id', strict=True)}"
@@ -3949,13 +3952,7 @@ class SentiSenseClient:
         filter: Optional[Union[str, Mapping[str, str]]] = None,
         **params: Any,
     ) -> PreviewResult[TrackerSnapshot]:
-        """Consumer Pulse: the trending-products tracker ranks mention volume and weekly growth.
-
-        Use get_pulse_trending() for changes across attention sources, including
-        declines. Pulse measures attention to products as a signal for public
-        companies, not a list of things to buy.
-
-        Return the standardized snapshot envelope for one tracker.
+        """Return the standardized snapshot envelope for one tracker.
 
         The wire response is the unified preview envelope
         ``{isPreview, previewReason, totalCount?, data: TrackerSnapshot}``;
@@ -3967,6 +3964,10 @@ class SentiSenseClient:
         Dispatch on ``snapshot.data.viewType`` to pick a renderer.
         ``"table"`` rows live at ``snapshot.data.rows``; ``"choropleth"``
         regions live at ``snapshot.data.geo``; etc.
+
+        The ``trending-products`` tracker ranks products by mention volume and weekly
+        growth. For changes in attention across sources, declines included, use
+        :meth:`get_pulse_trending`.
 
         Args:
             tracker_id: Slug from :meth:`list_trackers`, e.g.

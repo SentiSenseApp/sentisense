@@ -385,8 +385,6 @@ for row in res.results:
 
 Tracker rows keep any column we don't type yet, so `row.get("marketCap")` works. [Market Mood API docs](https://sentisense.ai/docs/api/market-mood/), [Trackers API docs](https://sentisense.ai/docs/api/trackers/)
 
-<a id="knowledge-base"></a>
-
 ### Consumer Pulse (product and brand attention)
 
 Track changes in product attention and brand mentions as signals for public companies. Trending products include both gains and declines. This is not a list of things to buy.
@@ -398,6 +396,8 @@ for row in result.rows:
 ```
 
 Use `get_pulse_stock_products(ticker)` for a company's products, `get_pulse_company_social(handle)` for social activity, `get_pulse_entities(ids)` for attention rows by slug or ticker, and `get_pulse_discoveries()` for new discoveries. [Consumer Pulse](https://sentisense.ai/docs/api/pulse/) and [Social Pulse](https://sentisense.ai/docs/api/social-pulse/)
+
+<a id="knowledge-base"></a>
 
 ### Ontology
 

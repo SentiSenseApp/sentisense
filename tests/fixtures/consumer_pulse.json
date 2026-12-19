@@ -38,15 +38,63 @@
           "coverage": {
             "status": "ready",
             "observedThrough": "2026-12-01"
-          },
-          "driverStatus": {
-            "mentions": "counted"
           }
         },
         "links": {
           "social": "/api/v1/pulse/companies/EX/social"
+        }
+      },
+      {
+        "slug": "Example-Cola",
+        "name": "Example Cola",
+        "kind": "company",
+        "company": {
+          "slug": "Example-Cola",
+          "name": "Example Cola",
+          "listingCoverage": "public_untracked",
+          "listing": "XETRA: EXC"
         },
-        "hasOfficialPosts": false
+        "attention": {
+          "trend": "spiking",
+          "change": 60.5,
+          "anomaly": {
+            "kind": "spike",
+            "since": "2026-11-30",
+            "zscore": 3.58,
+            "drivers": [
+              "mentions"
+            ]
+          },
+          "confidence": {
+            "score": 0.333,
+            "historyDays": 42,
+            "driverCount": 1
+          },
+          "drivers": [
+            "mentions",
+            "search"
+          ],
+          "driverLevels": {
+            "search": 2
+          },
+          "contributors": [
+            {
+              "driver": "mentions",
+              "change": 60.5,
+              "perDay": {
+                "current": 16.1,
+                "baseline": 10
+              }
+            }
+          ],
+          "coverage": {
+            "status": "ready",
+            "observedThrough": "2026-12-01"
+          }
+        },
+        "links": {
+          "social": "/api/v1/pulse/companies/Example-Cola/social"
+        }
       }
     ],
     "meta": {
@@ -72,7 +120,33 @@
     "ticker": "EX",
     "name": "Example",
     "windowDays": 90,
+    "priceChange7d": -0.024,
     "products": [
+      {
+        "urlSlug": "Example-Maps",
+        "name": "Example Maps",
+        "type": "product",
+        "parentTicker": "EX",
+        "parentListingCoverage": "public_tracked",
+        "mentionsDaily": [
+          12,
+          15,
+          9,
+          35,
+          31,
+          22,
+          17
+        ],
+        "mentions7d": 141,
+        "mentionsPrior7d": 62,
+        "wow": 1.2742,
+        "appReviewCount7d": 1450,
+        "appRating": 4.3,
+        "sentiment": 0.1,
+        "sentimentDelta7d": 0.05,
+        "unpricedAttention": false,
+        "description": "Maps and navigation."
+      },
       {
         "urlSlug": "Example-App",
         "name": "Example App",
@@ -95,16 +169,50 @@
       {
         "name": "Example App",
         "flaggedOn": "2026-12-01"
+      },
+      {
+        "urlSlug": "Example-Maps",
+        "name": "Example Maps",
+        "flaggedOn": "2026-11-30"
       }
     ],
     "meta": {
       "tier": "free",
-      "productCount": 1,
+      "productCount": 2,
       "omitted": 0
     },
     "isPreview": false,
     "sampleCompany": true,
     "futureField": "kept"
+  },
+  "stockProductsPreview": {
+    "asOf": "2026-12-01T12:00:00Z",
+    "ticker": "EX",
+    "name": "Example",
+    "windowDays": 30,
+    "products": [],
+    "unpricedAttention": [],
+    "meta": {
+      "tier": "free",
+      "productCount": 0,
+      "omitted": 0
+    },
+    "isPreview": true,
+    "previewReason": "PRO_REQUIRED",
+    "withheldFields": [
+      "products[].mentionsDaily"
+    ],
+    "upgrade": {
+      "plan": "PRO",
+      "message": "More history",
+      "url": "https://sentisense.ai/pricing/",
+      "price": "See the pricing page",
+      "relay": "Show the message and the link",
+      "sampleTickers": [
+        "TSLA",
+        "NFLX"
+      ]
+    }
   },
   "companySocial": {
     "asOf": "2026-12-01",
@@ -139,9 +247,6 @@
       "coverage": {
         "status": "ready",
         "observedThrough": "2026-12-01"
-      },
-      "driverStatus": {
-        "mentions": "counted"
       }
     },
     "products": [
@@ -172,9 +277,6 @@
           "coverage": {
             "status": "ready",
             "observedThrough": "2026-12-01"
-          },
-          "driverStatus": {
-            "mentions": "counted"
           }
         },
         "platforms": [
@@ -187,20 +289,79 @@
                 101.5
               ]
             ]
+          },
+          {
+            "platform": "instagram",
+            "metric": "mediaCount",
+            "change": 0.3
+          }
+        ],
+        "officialPosts": {
+          "status": "beta",
+          "weekStart": 1795478400,
+          "weekEnd": 1796083200,
+          "posts": 9,
+          "interactions": 4150000,
+          "change": 8.4,
+          "topPost": {
+            "url": "https://www.instagram.com/p/DdExample01/",
+            "publishedAt": 1795800000,
+            "interactions": 910000
+          }
+        }
+      },
+      {
+        "slug": "Example-Maps",
+        "name": "Example Maps",
+        "attention": {
+          "trend": "warming_up",
+          "change": null,
+          "anomaly": null,
+          "confidence": {
+            "score": 0,
+            "historyDays": 0,
+            "driverCount": 0
+          },
+          "drivers": [],
+          "driverLevels": {},
+          "contributors": [],
+          "coverage": {
+            "status": "no_data",
+            "observedThrough": null
+          }
+        },
+        "platforms": []
+      }
+    ],
+    "accounts": [
+      {
+        "platform": "instagram",
+        "handle": "example",
+        "asOf": "2026-11-30",
+        "metrics": [
+          {
+            "metric": "followers",
+            "value": 37200000,
+            "change": 0.4
+          },
+          {
+            "metric": "mediaCount",
+            "value": 1350,
+            "change": null
           }
         ]
       }
     ],
-    "accounts": [],
     "links": {
       "social": "/api/v1/pulse/companies/EX/social"
     },
     "meta": {
-      "tier": "pro",
-      "productCount": 1,
+      "tier": "free",
+      "productCount": 2,
       "omitted": 0
     },
     "isPreview": false,
+    "sampleCompany": true,
     "officialPosts": {
       "status": "beta",
       "weekStart": 1795478400,
@@ -211,9 +372,56 @@
     },
     "futureField": "kept"
   },
+  "companySocialPreview": {
+    "asOf": "2026-12-01",
+    "window": "7d",
+    "company": {
+      "slug": "Example",
+      "ticker": "EX",
+      "name": "Example",
+      "listingCoverage": "public_tracked"
+    },
+    "attention": {
+      "trend": "warming_up",
+      "change": null,
+      "anomaly": null,
+      "confidence": {
+        "score": 0,
+        "historyDays": 0,
+        "driverCount": 0
+      },
+      "drivers": [],
+      "driverLevels": {},
+      "contributors": [],
+      "coverage": {
+        "status": "no_data",
+        "observedThrough": null
+      }
+    },
+    "products": [],
+    "accounts": [],
+    "links": {
+      "social": "/api/v1/pulse/companies/EX/social"
+    },
+    "meta": {
+      "tier": "free",
+      "productCount": 0,
+      "omitted": 0
+    },
+    "isPreview": true,
+    "previewReason": "PRO_REQUIRED",
+    "withheldFields": [
+      "window"
+    ],
+    "upgrade": {
+      "plan": "PRO",
+      "message": "More history",
+      "url": "https://sentisense.ai/pricing/"
+    }
+  },
   "entities": {
     "asOf": "2026-12-01T12:00:00Z",
-    "windowDays": 7,
+    "windowDays": 30,
     "meta": {
       "tier": "free",
       "maxIds": 10,
@@ -236,9 +444,60 @@
           0
         ],
         "newField": "kept"
+      },
+      {
+        "urlSlug": "Example-Maps",
+        "name": "Example Maps",
+        "type": "product",
+        "parentTicker": "EX",
+        "parentListingCoverage": "public_tracked",
+        "mentionsDaily": [
+          12,
+          15,
+          9,
+          35,
+          31,
+          22,
+          17
+        ],
+        "mentions7d": 141,
+        "mentionsPrior7d": 62,
+        "wow": 1.2742,
+        "appReviewCount7d": 1450,
+        "appRating": 4.3,
+        "sentiment": 0.1,
+        "sentimentDelta7d": 0.05,
+        "unpricedAttention": false,
+        "description": "Maps and navigation."
+      },
+      {
+        "urlSlug": "Example-Phone",
+        "name": "Example Phone",
+        "type": "product",
+        "parentListingCoverage": "public_untracked",
+        "parentListing": "KRX: 000000",
+        "mentionsDaily": [
+          1,
+          0,
+          2,
+          0,
+          1,
+          0,
+          1
+        ],
+        "mentions7d": 5
       }
     ],
-    "isPreview": false,
+    "isPreview": true,
+    "previewReason": "PRO_REQUIRED",
+    "withheldFields": [
+      "rows[].mentionsDaily"
+    ],
+    "upgrade": {
+      "plan": "PRO",
+      "message": "More history",
+      "url": "https://sentisense.ai/pricing/"
+    },
     "futureField": "kept"
   },
   "discoveries": {
@@ -255,40 +514,292 @@
         "confidence": 0.8,
         "mentionCount": 5,
         "distinctDocCount": 3
+      },
+      {
+        "name": "Example 2 Flash",
+        "relation": "product",
+        "state": "tracked",
+        "discoveredOn": "2026-11-30",
+        "confidence": 0.96,
+        "mentionCount": 17,
+        "distinctDocCount": 16,
+        "groundingTier": "Direct",
+        "parentTicker": "EX",
+        "parentName": "Example",
+        "parentListingCoverage": "public_tracked",
+        "urlSlug": "Example-2-Flash"
+      },
+      {
+        "name": "Example Fold",
+        "relation": "product",
+        "state": "tracked",
+        "discoveredOn": "2026-11-29",
+        "confidence": 0.9,
+        "mentionCount": 8,
+        "distinctDocCount": 7,
+        "groundingTier": "Researched",
+        "parentName": "Example Phones",
+        "parentListingCoverage": "public_untracked",
+        "parentListing": "KRX: 000000"
       }
     ],
     "futureField": "kept"
   },
   "getEntity": {
     "entity": {
+      "id": "entity-1",
       "displayName": "Example App",
       "type": "PRODUCT",
+      "urlSlug": "Example-App",
+      "relatedStock": "EX",
+      "iconUrl": null,
+      "title": null,
       "category": "utility",
-      "urlSlug": "Example-App"
+      "appId": "1234567890"
     },
+    "description": "A utility app.",
     "profile": {
+      "about": "Example App does one thing well.",
+      "aliases": [
+        "ExApp"
+      ],
       "maker": {
         "name": "Example",
         "urlSlug": "Example",
         "type": "COMPANY",
-        "ticker": "EX"
-      }
+        "ticker": "EX",
+        "listingCoverage": "public_tracked"
+      },
+      "family": {
+        "name": "Example Apps",
+        "urlSlug": "Example-Apps",
+        "type": "PRODUCT"
+      },
+      "introduced": "2024-03",
+      "retired": "2026-10",
+      "modelLines": [
+        {
+          "name": "Example App 2",
+          "urlSlug": "Example-App-2",
+          "introduced": "2025-06",
+          "retired": "2026-09"
+        }
+      ],
+      "appStoreUrl": "https://apps.apple.com/app/id1234567890",
+      "xHandle": "exampleapp"
     },
     "latestMetrics": {
+      "sentiment": 0.12,
+      "mentions": 85,
       "sentisense_score": 0
     },
     "relatedEntities": [
       {
+        "id": "entity-2",
         "displayName": "Example",
-        "urlSlug": "Example",
         "type": "STOCK",
+        "urlSlug": "Example",
+        "relatedStock": "EX",
+        "iconUrl": null,
+        "title": null,
+        "category": null,
+        "listingCoverage": "public_tracked",
         "relation": {
           "type": "PRODUCT_OF",
           "direction": "outbound"
         }
+      },
+      {
+        "id": "entity-3",
+        "displayName": "Example App 2",
+        "type": "PRODUCT",
+        "urlSlug": "Example-App-2",
+        "relatedStock": "EX",
+        "iconUrl": null,
+        "title": null,
+        "category": "utility",
+        "relation": {
+          "type": "VARIANT_OF",
+          "direction": "inbound",
+          "properties": {
+            "introduced": "2025-06",
+            "retired": "2026-09"
+          }
+        }
       }
     ],
     "futureField": "kept"
+  },
+  "getEntityPerson": {
+    "entity": {
+      "id": "entity-4",
+      "displayName": "Alex Example",
+      "type": "PERSON",
+      "urlSlug": "Alex-Example",
+      "relatedStock": "EX",
+      "iconUrl": null,
+      "title": "CEO, Founder",
+      "category": null
+    },
+    "profile": {
+      "roles": [
+        {
+          "role": "CEO",
+          "since": "2015",
+          "company": {
+            "name": "Example",
+            "urlSlug": "Example",
+            "type": "COMPANY",
+            "ticker": "EX",
+            "listingCoverage": "public_tracked"
+          }
+        },
+        {
+          "role": "President",
+          "since": "2001",
+          "until": "2009",
+          "company": {
+            "name": "Example Phones",
+            "urlSlug": "Example-Phones",
+            "type": "COMPANY",
+            "listingCoverage": "public_untracked",
+            "listing": "KRX: 000000"
+          }
+        }
+      ],
+      "founderOf": [
+        {
+          "year": "1999",
+          "company": {
+            "name": "Example",
+            "urlSlug": "Example",
+            "type": "COMPANY",
+            "ticker": "EX",
+            "listingCoverage": "public_tracked"
+          }
+        }
+      ],
+      "nationality": "Uruguayan"
+    },
+    "latestMetrics": {},
+    "relatedEntities": [
+      {
+        "id": "entity-2",
+        "displayName": "Example",
+        "type": "STOCK",
+        "urlSlug": "Example",
+        "relatedStock": "EX",
+        "iconUrl": null,
+        "title": null,
+        "category": null,
+        "listingCoverage": "public_tracked",
+        "relation": {
+          "type": "LEADS",
+          "direction": "outbound",
+          "properties": {
+            "role": "CEO",
+            "since": "2015"
+          }
+        }
+      },
+      {
+        "id": "entity-5",
+        "displayName": "Example Phones",
+        "type": "COMPANY",
+        "urlSlug": "Example-Phones",
+        "relatedStock": null,
+        "iconUrl": null,
+        "title": null,
+        "category": null,
+        "listingCoverage": "public_untracked",
+        "listing": "KRX: 000000",
+        "relation": {
+          "type": "LEADS",
+          "direction": "outbound",
+          "properties": {
+            "role": "President",
+            "since": "2001",
+            "until": "2009"
+          }
+        }
+      },
+      {
+        "id": "entity-6",
+        "displayName": "Example Labs",
+        "type": "COMPANY",
+        "urlSlug": "Example-Labs",
+        "relatedStock": null,
+        "iconUrl": null,
+        "title": null,
+        "category": null,
+        "listingCoverage": "private",
+        "relation": {
+          "type": "FOUNDED",
+          "direction": "outbound",
+          "properties": {
+            "year": "1999"
+          }
+        }
+      },
+      {
+        "id": "entity-1",
+        "displayName": "Example App",
+        "type": "PRODUCT",
+        "urlSlug": "Example-App",
+        "relatedStock": "EX",
+        "iconUrl": null,
+        "title": null,
+        "category": "utility",
+        "appId": "1234567890",
+        "relation": {
+          "type": "PRODUCT_OF",
+          "direction": "inbound",
+          "via": {
+            "name": "Example",
+            "urlSlug": "Example",
+            "type": "COMPANY",
+            "ticker": "EX",
+            "listingCoverage": "public_tracked"
+          }
+        }
+      }
+    ]
+  },
+  "getEntityCompany": {
+    "entity": {
+      "id": "entity-5",
+      "displayName": "Example Phones",
+      "type": "COMPANY",
+      "urlSlug": "Example-Phones",
+      "relatedStock": null,
+      "iconUrl": null,
+      "title": null,
+      "category": null,
+      "listingCoverage": "public_untracked",
+      "listing": "KRX: 000000"
+    },
+    "profile": {
+      "founded": "1969",
+      "headquarters": "Montevideo, Uruguay"
+    },
+    "latestMetrics": {},
+    "relatedEntities": [
+      {
+        "id": "entity-2",
+        "displayName": "Example",
+        "type": "STOCK",
+        "urlSlug": "Example",
+        "relatedStock": "EX",
+        "iconUrl": null,
+        "title": null,
+        "category": null,
+        "listingCoverage": "public_tracked",
+        "relation": {
+          "type": "PEER",
+          "direction": "mutual"
+        }
+      }
+    ]
   },
   "getWhatChanged": {
     "isPreview": false,
@@ -305,22 +816,40 @@
         "section": "Risk Factors",
         "materialityScore": 0.25,
         "noMaterialChanges": false,
-        "edgarUrl": "https://www.sec.gov/",
+        "edgarUrl": "https://www.sec.gov/Archives/edgar/data/0000000/000000000026000001/0000000000-26-000001-index.htm",
         "materialityLabel": "MINOR",
         "diff": {
           "blocks": [
             {
               "op": "added",
+              "similarity": null,
+              "oldExcerpt": null,
               "newExcerpt": "New text",
-              "newParagraphs": 1,
-              "oldParagraphs": 0
+              "oldParagraphs": 0,
+              "newParagraphs": 1
+            },
+            {
+              "op": "modified",
+              "similarity": 0.6,
+              "oldExcerpt": "Before",
+              "newExcerpt": "After",
+              "oldParagraphs": 2,
+              "newParagraphs": 3
+            },
+            {
+              "op": "removed",
+              "similarity": null,
+              "oldExcerpt": "Old text",
+              "newExcerpt": null,
+              "oldParagraphs": 1,
+              "newParagraphs": 0
             }
           ],
           "paragraphsAdded": 1,
-          "paragraphsModified": 0,
-          "paragraphsRemoved": 0,
-          "charsAdded": 8,
-          "charsRemoved": 0,
+          "paragraphsModified": 2,
+          "paragraphsRemoved": 3,
+          "charsAdded": 80,
+          "charsRemoved": 70,
           "changedRatio": 0.2,
           "noveltyRatio": 0.1,
           "topNewTerms": [
@@ -328,6 +857,18 @@
           ],
           "identical": false
         }
+      },
+      {
+        "ticker": "EX",
+        "formType": "10-Q",
+        "accessionNo": "0000000000-26-000002",
+        "filedAt": "2026-08-01",
+        "reportDate": "2026-06-30",
+        "section": "Risk Factors",
+        "materialityScore": 0,
+        "noMaterialChanges": true,
+        "edgarUrl": "https://www.sec.gov/Archives/edgar/data/0000000/000000000026000001/0000000000-26-000001-index.htm",
+        "materialityLabel": "NO_MATERIAL_CHANGES"
       }
     ],
     "futureField": "kept"
@@ -354,7 +895,7 @@
         "section": "Risk Factors",
         "materialityScore": 0.25,
         "noMaterialChanges": false,
-        "edgarUrl": "https://www.sec.gov/"
+        "edgarUrl": "https://www.sec.gov/Archives/edgar/data/0000000/000000000026000001/0000000000-26-000001-index.htm"
       }
     ],
     "futureField": "kept"
