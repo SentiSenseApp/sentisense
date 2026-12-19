@@ -1,0 +1,362 @@
+{
+  "trending": {
+    "asOf": "2026-12-01",
+    "kind": "company",
+    "window": "30d",
+    "rows": [
+      {
+        "slug": "Example",
+        "name": "Example",
+        "kind": "company",
+        "company": {
+          "slug": "Example",
+          "ticker": "EX",
+          "name": "Example",
+          "listingCoverage": "public_tracked"
+        },
+        "attention": {
+          "trend": "rising",
+          "change": 12.5,
+          "anomaly": null,
+          "confidence": {
+            "score": 0.4,
+            "historyDays": 30,
+            "driverCount": 1
+          },
+          "drivers": [],
+          "driverLevels": {},
+          "contributors": [
+            {
+              "driver": "mentions",
+              "change": 12.5,
+              "perDay": {
+                "current": 9,
+                "baseline": 8
+              }
+            }
+          ],
+          "coverage": {
+            "status": "ready",
+            "observedThrough": "2026-12-01"
+          },
+          "driverStatus": {
+            "mentions": "counted"
+          }
+        },
+        "links": {
+          "social": "/api/v1/pulse/companies/EX/social"
+        },
+        "hasOfficialPosts": false
+      }
+    ],
+    "meta": {
+      "tier": "free",
+      "eligibleCount": 12,
+      "omitted": 0
+    },
+    "totalCount": 12,
+    "withheldFields": [
+      "rows"
+    ],
+    "isPreview": true,
+    "previewReason": "NEW_PLAN",
+    "upgrade": {
+      "plan": "PRO",
+      "message": "More history",
+      "url": "https://sentisense.ai/pricing/"
+    },
+    "futureField": "kept"
+  },
+  "stockProducts": {
+    "asOf": "2026-12-01T12:00:00Z",
+    "ticker": "EX",
+    "name": "Example",
+    "windowDays": 90,
+    "products": [
+      {
+        "urlSlug": "Example-App",
+        "name": "Example App",
+        "type": "product",
+        "parentTicker": "EX",
+        "mentions7d": 0,
+        "mentionsDaily": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "newField": "kept"
+      }
+    ],
+    "unpricedAttention": [
+      {
+        "name": "Example App",
+        "flaggedOn": "2026-12-01"
+      }
+    ],
+    "meta": {
+      "tier": "free",
+      "productCount": 1,
+      "omitted": 0
+    },
+    "isPreview": false,
+    "sampleCompany": true,
+    "futureField": "kept"
+  },
+  "companySocial": {
+    "asOf": "2026-12-01",
+    "window": "7d",
+    "company": {
+      "slug": "Example",
+      "ticker": "EX",
+      "name": "Example",
+      "listingCoverage": "public_tracked"
+    },
+    "attention": {
+      "trend": "rising",
+      "change": 12.5,
+      "anomaly": null,
+      "confidence": {
+        "score": 0.4,
+        "historyDays": 30,
+        "driverCount": 1
+      },
+      "drivers": [],
+      "driverLevels": {},
+      "contributors": [
+        {
+          "driver": "mentions",
+          "change": 12.5,
+          "perDay": {
+            "current": 9,
+            "baseline": 8
+          }
+        }
+      ],
+      "coverage": {
+        "status": "ready",
+        "observedThrough": "2026-12-01"
+      },
+      "driverStatus": {
+        "mentions": "counted"
+      }
+    },
+    "products": [
+      {
+        "slug": "Example-App",
+        "name": "Example App",
+        "attention": {
+          "trend": "rising",
+          "change": 12.5,
+          "anomaly": null,
+          "confidence": {
+            "score": 0.4,
+            "historyDays": 30,
+            "driverCount": 1
+          },
+          "drivers": [],
+          "driverLevels": {},
+          "contributors": [
+            {
+              "driver": "mentions",
+              "change": 12.5,
+              "perDay": {
+                "current": 9,
+                "baseline": 8
+              }
+            }
+          ],
+          "coverage": {
+            "status": "ready",
+            "observedThrough": "2026-12-01"
+          },
+          "driverStatus": {
+            "mentions": "counted"
+          }
+        },
+        "platforms": [
+          {
+            "platform": "instagram",
+            "metric": "followers",
+            "series": [
+              [
+                "2026-12-01",
+                101.5
+              ]
+            ]
+          }
+        ]
+      }
+    ],
+    "accounts": [],
+    "links": {
+      "social": "/api/v1/pulse/companies/EX/social"
+    },
+    "meta": {
+      "tier": "pro",
+      "productCount": 1,
+      "omitted": 0
+    },
+    "isPreview": false,
+    "officialPosts": {
+      "status": "beta",
+      "weekStart": 1795478400,
+      "weekEnd": 1796083200,
+      "posts": 0,
+      "interactions": 0,
+      "change": null
+    },
+    "futureField": "kept"
+  },
+  "entities": {
+    "asOf": "2026-12-01T12:00:00Z",
+    "windowDays": 7,
+    "meta": {
+      "tier": "free",
+      "maxIds": 10,
+      "omitted": 0
+    },
+    "rows": [
+      {
+        "urlSlug": "Example-App",
+        "name": "Example App",
+        "type": "product",
+        "parentTicker": "EX",
+        "mentions7d": 0,
+        "mentionsDaily": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "newField": "kept"
+      }
+    ],
+    "isPreview": false,
+    "futureField": "kept"
+  },
+  "discoveries": {
+    "asOf": "2026-12-01T12:00:00Z",
+    "meta": {
+      "tier": "free"
+    },
+    "rows": [
+      {
+        "name": "Example App",
+        "relation": "product",
+        "state": "under_review",
+        "discoveredOn": "2026-12-01",
+        "confidence": 0.8,
+        "mentionCount": 5,
+        "distinctDocCount": 3
+      }
+    ],
+    "futureField": "kept"
+  },
+  "getEntity": {
+    "entity": {
+      "displayName": "Example App",
+      "type": "PRODUCT",
+      "category": "utility",
+      "urlSlug": "Example-App"
+    },
+    "profile": {
+      "maker": {
+        "name": "Example",
+        "urlSlug": "Example",
+        "type": "COMPANY",
+        "ticker": "EX"
+      }
+    },
+    "latestMetrics": {
+      "sentisense_score": 0
+    },
+    "relatedEntities": [
+      {
+        "displayName": "Example",
+        "urlSlug": "Example",
+        "type": "STOCK",
+        "relation": {
+          "type": "PRODUCT_OF",
+          "direction": "outbound"
+        }
+      }
+    ],
+    "futureField": "kept"
+  },
+  "getWhatChanged": {
+    "isPreview": false,
+    "previewReason": null,
+    "sampleCompany": true,
+    "totalCount": 2,
+    "data": [
+      {
+        "ticker": "EX",
+        "formType": "10-K",
+        "accessionNo": "0000000000-26-000001",
+        "filedAt": "2026-12-01",
+        "reportDate": "2026-09-30",
+        "section": "Risk Factors",
+        "materialityScore": 0.25,
+        "noMaterialChanges": false,
+        "edgarUrl": "https://www.sec.gov/",
+        "materialityLabel": "MINOR",
+        "diff": {
+          "blocks": [
+            {
+              "op": "added",
+              "newExcerpt": "New text",
+              "newParagraphs": 1,
+              "oldParagraphs": 0
+            }
+          ],
+          "paragraphsAdded": 1,
+          "paragraphsModified": 0,
+          "paragraphsRemoved": 0,
+          "charsAdded": 8,
+          "charsRemoved": 0,
+          "changedRatio": 0.2,
+          "noveltyRatio": 0.1,
+          "topNewTerms": [
+            "text"
+          ],
+          "identical": false
+        }
+      }
+    ],
+    "futureField": "kept"
+  },
+  "preview": {
+    "isPreview": true,
+    "previewReason": "NEW_PLAN",
+    "upgrade": {
+      "plan": "PRO",
+      "message": "More history",
+      "url": "https://sentisense.ai/pricing/"
+    },
+    "withheldFields": [
+      "data[].diff"
+    ],
+    "totalCount": 2,
+    "data": [
+      {
+        "ticker": "EX",
+        "formType": "10-K",
+        "accessionNo": "0000000000-26-000001",
+        "filedAt": "2026-12-01",
+        "reportDate": "2026-09-30",
+        "section": "Risk Factors",
+        "materialityScore": 0.25,
+        "noMaterialChanges": false,
+        "edgarUrl": "https://www.sec.gov/"
+      }
+    ],
+    "futureField": "kept"
+  }
+}

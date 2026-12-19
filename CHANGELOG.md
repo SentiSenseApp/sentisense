@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.89.0
+
+### Added
+
+- Consumer Pulse covers trending products and companies, products by ticker,
+  company social activity, attention for a list of entities and new discoveries.
+- `get_entity` returns an entity profile and relationships by slug.
+- `get_what_changed` compares SEC risk factors across filings, with optional
+  `form` and `limit` filters.
+
 ## 0.88.0
 
 ### Added

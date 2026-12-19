@@ -25,6 +25,8 @@ from typing import (
     Literal,
     Mapping,
     Optional,
+    Tuple,
+    Type,
     TypedDict,
     TypeVar,
     Union,
@@ -5621,3 +5623,541 @@ class EtfScreenerResults(APIModel):
             matched=data.get("matched", 0),
             limit=data.get("limit", 0),
         ), data)
+
+
+# Consumer Pulse, ontology detail and SEC risk-factor changes
+
+
+class UpgradeHint(TypedDict, total=False):
+    """Offer supplied with a preview. Read the current terms from the response."""
+
+    plan: str
+    message: str
+    price: str
+    url: str
+    relay: str
+    sampleTickers: List[str]
+
+
+def _parse_nested(cls: Type[T], data: dict, **children: Type[APIModel]) -> T:
+    """Decode named objects and arrays while preserving unknown keys at every depth."""
+    values = {k: v for k, v in data.items() if k in _declared_fields(cls)}
+    for key, model in children.items():
+        value = values.get(key)
+        if isinstance(value, dict):
+            values[key] = model.from_dict(value)
+        elif isinstance(value, list):
+            values[key] = [model.from_dict(item) for item in value]
+    return _with_extra(cls(**values), data)
+
+
+@dataclass
+class PulseMeta(APIModel):
+    tier: Optional[str] = None
+    omitted: Optional[int] = None
+    maxIds: Optional[int] = None
+    eligibleCount: Optional[int] = None
+    productCount: Optional[int] = None
+
+
+@dataclass
+class PulseCompany(APIModel):
+    slug: Optional[str] = None
+    name: Optional[str] = None
+    ticker: Optional[str] = None
+    listingCoverage: Optional[str] = None
+    listing: Optional[str] = None
+
+
+@dataclass
+class PulseLinks(APIModel):
+    social: Optional[str] = None
+
+
+@dataclass
+class PulseAnomaly(APIModel):
+    kind: Optional[str] = None
+    since: Optional[str] = None
+    zscore: Optional[float] = None
+    drivers: List[str] = field(default_factory=list)
+
+
+@dataclass
+class PulseConfidence(APIModel):
+    score: Optional[float] = None
+    historyDays: Optional[int] = None
+    driverCount: Optional[int] = None
+
+
+@dataclass
+class PulseCoverage(APIModel):
+    status: Optional[str] = None
+    observedThrough: Optional[str] = None
+
+
+@dataclass
+class PulsePerDay(APIModel):
+    current: Optional[float] = None
+    baseline: Optional[float] = None
+
+
+@dataclass
+class PulseContributor(APIModel):
+    driver: Optional[str] = None
+    change: Optional[float] = None
+    perDay: Optional[PulsePerDay] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "PulseContributor":
+        return _parse_nested(cls, data, perDay=PulsePerDay)
+
+
+@dataclass
+class PulseAttention(APIModel):
+    trend: Optional[str] = None
+    change: Optional[float] = None
+    anomaly: Optional[PulseAnomaly] = None
+    confidence: Optional[PulseConfidence] = None
+    drivers: List[str] = field(default_factory=list)
+    driverLevels: Optional[Dict[str, int]] = None
+    contributors: List[PulseContributor] = field(default_factory=list)
+    coverage: Optional[PulseCoverage] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "PulseAttention":
+        return _parse_nested(
+            cls, data,
+            anomaly=PulseAnomaly,
+            confidence=PulseConfidence,
+            contributors=PulseContributor,
+            coverage=PulseCoverage,
+        )
+
+
+@dataclass
+class PulseTrendingRow(APIModel):
+    slug: Optional[str] = None
+    name: Optional[str] = None
+    kind: Optional[str] = None
+    company: Optional[PulseCompany] = None
+    attention: Optional[PulseAttention] = None
+    links: Optional[PulseLinks] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "PulseTrendingRow":
+        return _parse_nested(
+            cls, data,
+            company=PulseCompany,
+            attention=PulseAttention,
+            links=PulseLinks,
+        )
+
+
+@dataclass
+class PulseTrending(APIModel):
+    asOf: Optional[str] = None
+    window: Optional[str] = None
+    kind: Optional[str] = None
+    rows: List[PulseTrendingRow] = field(default_factory=list)
+    meta: Optional[PulseMeta] = None
+    isPreview: Optional[bool] = None
+    previewReason: Optional[str] = None
+    withheldFields: Optional[List[str]] = None
+    upgrade: Optional[UpgradeHint] = None
+    totalCount: Optional[int] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "PulseTrending":
+        return _parse_nested(cls, data, rows=PulseTrendingRow, meta=PulseMeta)
+
+
+@dataclass
+class PulseTopPost(APIModel):
+    url: Optional[str] = None
+    publishedAt: Optional[int] = None  # Unix epoch seconds.
+    interactions: Optional[int] = None
+
+
+@dataclass
+class PulseOfficialPosts(APIModel):
+    status: Optional[str] = None
+    weekStart: Optional[int] = None  # Unix epoch seconds.
+    weekEnd: Optional[int] = None  # Unix epoch seconds.
+    posts: Optional[int] = None
+    interactions: Optional[int] = None
+    change: Optional[float] = None
+    topPost: Optional[PulseTopPost] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "PulseOfficialPosts":
+        return _parse_nested(cls, data, topPost=PulseTopPost)
+
+
+@dataclass
+class PulsePlatform(APIModel):
+    platform: Optional[str] = None
+    metric: Optional[str] = None
+    change: Optional[float] = None
+    series: Optional[List[Tuple[str, float]]] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "PulsePlatform":
+        values = dict(data)
+        if isinstance(values.get("series"), list):
+            values["series"] = [
+                (point[0], point[1])
+                for point in values["series"]
+                if isinstance(point, (list, tuple)) and len(point) == 2
+            ]
+        return _parse_nested(cls, values)
+
+
+@dataclass
+class PulseSocialProduct(APIModel):
+    slug: Optional[str] = None
+    name: Optional[str] = None
+    attention: Optional[PulseAttention] = None
+    platforms: List[PulsePlatform] = field(default_factory=list)
+    officialPosts: Optional[PulseOfficialPosts] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "PulseSocialProduct":
+        return _parse_nested(
+            cls, data,
+            attention=PulseAttention,
+            platforms=PulsePlatform,
+            officialPosts=PulseOfficialPosts,
+        )
+
+
+@dataclass
+class PulseAccountMetric(APIModel):
+    metric: Optional[str] = None
+    value: Optional[float] = None
+    change: Optional[float] = None
+
+
+@dataclass
+class PulseAccount(APIModel):
+    platform: Optional[str] = None
+    handle: Optional[str] = None
+    asOf: Optional[str] = None
+    metrics: List[PulseAccountMetric] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "PulseAccount":
+        return _parse_nested(cls, data, metrics=PulseAccountMetric)
+
+
+@dataclass
+class PulseCompanySocial(APIModel):
+    company: Optional[PulseCompany] = None
+    asOf: Optional[str] = None
+    window: Optional[str] = None
+    attention: Optional[PulseAttention] = None
+    products: List[PulseSocialProduct] = field(default_factory=list)
+    accounts: List[PulseAccount] = field(default_factory=list)
+    links: Optional[PulseLinks] = None
+    meta: Optional[PulseMeta] = None
+    officialPosts: Optional[PulseOfficialPosts] = None
+    isPreview: Optional[bool] = None
+    previewReason: Optional[str] = None
+    withheldFields: Optional[List[str]] = None
+    upgrade: Optional[UpgradeHint] = None
+    sampleCompany: Optional[bool] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "PulseCompanySocial":
+        return _parse_nested(
+            cls, data,
+            company=PulseCompany,
+            attention=PulseAttention,
+            products=PulseSocialProduct,
+            accounts=PulseAccount,
+            links=PulseLinks,
+            meta=PulseMeta,
+            officialPosts=PulseOfficialPosts,
+        )
+
+
+@dataclass
+class PulseEntityRow(APIModel):
+    urlSlug: Optional[str] = None
+    name: Optional[str] = None
+    type: Optional[str] = None
+    parentTicker: Optional[str] = None
+    parentListingCoverage: Optional[str] = None
+    parentListing: Optional[str] = None
+    mentionsDaily: List[float] = field(default_factory=list)
+    mentions7d: Optional[float] = None
+    mentionsPrior7d: Optional[float] = None
+    wow: Optional[float] = None
+    appReviewCount7d: Optional[int] = None
+    appRating: Optional[float] = None
+    sentiment: Optional[float] = None
+    sentimentDelta7d: Optional[float] = None
+    unpricedAttention: Optional[bool] = None
+    description: Optional[str] = None
+
+
+@dataclass
+class PulseEntities(APIModel):
+    asOf: Optional[str] = None
+    windowDays: Optional[int] = None
+    meta: Optional[PulseMeta] = None
+    rows: List[PulseEntityRow] = field(default_factory=list)
+    isPreview: Optional[bool] = None
+    previewReason: Optional[str] = None
+    withheldFields: Optional[List[str]] = None
+    upgrade: Optional[UpgradeHint] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "PulseEntities":
+        return _parse_nested(cls, data, meta=PulseMeta, rows=PulseEntityRow)
+
+
+@dataclass
+class PulseUnpricedAttention(APIModel):
+    urlSlug: Optional[str] = None
+    name: Optional[str] = None
+    flaggedOn: Optional[str] = None
+
+
+@dataclass
+class PulseStockProducts(APIModel):
+    asOf: Optional[str] = None
+    ticker: Optional[str] = None
+    name: Optional[str] = None
+    windowDays: Optional[int] = None
+    priceChange7d: Optional[float] = None
+    meta: Optional[PulseMeta] = None
+    unpricedAttention: List[PulseUnpricedAttention] = field(default_factory=list)
+    products: List[PulseEntityRow] = field(default_factory=list)
+    isPreview: Optional[bool] = None
+    previewReason: Optional[str] = None
+    withheldFields: Optional[List[str]] = None
+    upgrade: Optional[UpgradeHint] = None
+    sampleCompany: Optional[bool] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "PulseStockProducts":
+        return _parse_nested(
+            cls, data,
+            meta=PulseMeta,
+            unpricedAttention=PulseUnpricedAttention,
+            products=PulseEntityRow,
+        )
+
+
+@dataclass
+class PulseDiscoveryRow(APIModel):
+    name: Optional[str] = None
+    relation: Optional[str] = None
+    state: Optional[str] = None
+    discoveredOn: Optional[str] = None
+    confidence: Optional[float] = None
+    mentionCount: Optional[int] = None
+    distinctDocCount: Optional[int] = None
+    groundingTier: Optional[str] = None
+    parentName: Optional[str] = None
+    parentTicker: Optional[str] = None
+    parentListingCoverage: Optional[str] = None
+    parentListing: Optional[str] = None
+    urlSlug: Optional[str] = None
+
+
+@dataclass
+class PulseDiscoveries(APIModel):
+    asOf: Optional[str] = None
+    meta: Optional[PulseMeta] = None
+    rows: List[PulseDiscoveryRow] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "PulseDiscoveries":
+        return _parse_nested(cls, data, meta=PulseMeta, rows=PulseDiscoveryRow)
+
+
+@dataclass
+class EntityReference(APIModel):
+    name: Optional[str] = None
+    urlSlug: Optional[str] = None
+    type: Optional[str] = None
+    ticker: Optional[str] = None
+    listingCoverage: Optional[str] = None
+    listing: Optional[str] = None
+
+
+@dataclass
+class EntityModelLine(APIModel):
+    name: Optional[str] = None
+    urlSlug: Optional[str] = None
+    introduced: Optional[str] = None
+    retired: Optional[str] = None
+
+
+@dataclass
+class EntityRole(APIModel):
+    role: Optional[str] = None
+    since: Optional[str] = None
+    until: Optional[str] = None
+    company: Optional[EntityReference] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "EntityRole":
+        return _parse_nested(cls, data, company=EntityReference)
+
+
+@dataclass
+class EntityFounding(APIModel):
+    year: Optional[str] = None
+    company: Optional[EntityReference] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "EntityFounding":
+        return _parse_nested(cls, data, company=EntityReference)
+
+
+@dataclass
+class EntityProfile(APIModel):
+    about: Optional[str] = None
+    aliases: Optional[List[str]] = None
+    maker: Optional[EntityReference] = None
+    family: Optional[EntityReference] = None
+    introduced: Optional[str] = None
+    retired: Optional[str] = None
+    modelLines: Optional[List[EntityModelLine]] = None
+    appStoreUrl: Optional[str] = None
+    xHandle: Optional[str] = None
+    roles: Optional[List[EntityRole]] = None
+    founderOf: Optional[List[EntityFounding]] = None
+    nationality: Optional[str] = None
+    founded: Optional[str] = None
+    headquarters: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "EntityProfile":
+        return _parse_nested(
+            cls, data,
+            maker=EntityReference,
+            family=EntityReference,
+            modelLines=EntityModelLine,
+            roles=EntityRole,
+            founderOf=EntityFounding,
+        )
+
+
+@dataclass
+class EntityRelationProperties(APIModel):
+    role: Optional[str] = None
+    since: Optional[str] = None
+    until: Optional[str] = None
+    year: Optional[str] = None
+    introduced: Optional[str] = None
+    retired: Optional[str] = None
+
+
+@dataclass
+class EntityRelation(APIModel):
+    type: Optional[str] = None
+    direction: Optional[str] = None
+    properties: Optional[EntityRelationProperties] = None
+    via: Optional[EntityReference] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "EntityRelation":
+        return _parse_nested(cls, data, properties=EntityRelationProperties, via=EntityReference)
+
+
+@dataclass
+class EntityDetailRow(APIModel):
+    id: Optional[str] = None
+    iconUrl: Optional[str] = None
+    displayName: Optional[str] = None
+    type: Optional[str] = None
+    urlSlug: Optional[str] = None
+    relatedStock: Optional[str] = None
+    title: Optional[str] = None
+    category: Optional[str] = None
+    listingCoverage: Optional[str] = None
+    listing: Optional[str] = None
+    appId: Optional[str] = None
+    relation: Optional[EntityRelation] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "EntityDetailRow":
+        return _parse_nested(cls, data, relation=EntityRelation)
+
+
+@dataclass
+class EntityDetail(APIModel):
+    entity: Optional[EntityDetailRow] = None
+    description: Optional[str] = None
+    profile: Optional[EntityProfile] = None
+    latestMetrics: Optional[Dict[str, float]] = None
+    relatedEntities: List[EntityDetailRow] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "EntityDetail":
+        return _parse_nested(
+            cls, data,
+            entity=EntityDetailRow,
+            profile=EntityProfile,
+            relatedEntities=EntityDetailRow,
+        )
+
+
+@dataclass
+class WhatChangedBlock(APIModel):
+    op: Optional[str] = None
+    similarity: Optional[float] = None
+    oldExcerpt: Optional[str] = None
+    newExcerpt: Optional[str] = None
+    oldParagraphs: Optional[int] = None
+    newParagraphs: Optional[int] = None
+
+
+@dataclass
+class WhatChangedDiff(APIModel):
+    blocks: List[WhatChangedBlock] = field(default_factory=list)
+    paragraphsAdded: Optional[int] = None
+    paragraphsRemoved: Optional[int] = None
+    paragraphsModified: Optional[int] = None
+    charsAdded: Optional[int] = None
+    charsRemoved: Optional[int] = None
+    changedRatio: Optional[float] = None
+    noveltyRatio: Optional[float] = None
+    topNewTerms: List[str] = field(default_factory=list)
+    identical: Optional[bool] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "WhatChangedDiff":
+        return _parse_nested(cls, data, blocks=WhatChangedBlock)
+
+
+@dataclass
+class WhatChangedFiling(APIModel):
+    ticker: Optional[str] = None
+    formType: Optional[str] = None
+    accessionNo: Optional[str] = None
+    filedAt: Optional[str] = None
+    reportDate: Optional[str] = None
+    section: Optional[str] = None
+    materialityScore: Optional[float] = None
+    materialityLabel: Optional[str] = None
+    noMaterialChanges: Optional[bool] = None
+    edgarUrl: Optional[str] = None
+    diff: Optional[WhatChangedDiff] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "WhatChangedFiling":
+        return _parse_nested(cls, data, diff=WhatChangedDiff)
+
+
+class WhatChanged(PreviewResult[List[WhatChangedFiling]]):
+    """Filing comparisons in newest-first order, with the plan's preview metadata."""
+
+    is_preview: bool
+    preview_reason: Optional[str]
+    total_count: Optional[int]
+    sample_company: Optional[bool]
+    upgrade: Optional[UpgradeHint]

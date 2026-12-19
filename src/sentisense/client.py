@@ -25,6 +25,14 @@ from sentisense.exceptions import (
 )
 from sentisense.types import (
     APIModel,
+    EntityDetail,
+    PulseCompanySocial,
+    PulseDiscoveries,
+    PulseEntities,
+    PulseStockProducts,
+    PulseTrending,
+    WhatChanged,
+    WhatChangedFiling,
     CalendarListResponse,
     ClusterBuy,
     CompanyKpis,
@@ -690,6 +698,32 @@ class SentiSenseClient:
             ticker: Stock ticker symbol (e.g., ``"AAPL"``).
         """
         return self._get(f"/api/v1/stocks/{_segment(ticker, 'ticker')}/entities").json()
+
+    def get_what_changed(
+        self, ticker: str, *, form: Optional[Literal["10-K", "10-Q"]] = None,
+        limit: Optional[int] = None,
+    ) -> WhatChanged:
+        """Consumer Pulse: compare product attention with changes in SEC risk factors.
+
+        This call compares filings of the same form, newest first. Filter by
+        10-K or 10-Q and request 1 to 12 filings (default 4). A preview omits
+        the detailed diff. Pulse measures attention to products as a signal for
+        public companies, not a list of things to buy.
+        """
+        params: Dict[str, Any] = {}
+        if form is not None:
+            params["form"] = form
+        if limit is not None:
+            params["limit"] = limit
+        body = self._get(
+            f"/api/v1/stocks/{_segment(ticker.upper(), 'ticker', strict=True)}/what-changed",
+            params=params,
+        ).json()
+        result = self._unwrap(body, list_cls=WhatChangedFiling)
+        return WhatChanged(
+            result.data, result.is_preview, result.preview_reason, result.total_count,
+            result.upgrade, result.sample_company, withheld_fields=result.withheld_fields,
+        )
 
     def get_stock_graph(self, ticker: str, depth: int = 1, cap: int = 75) -> StockGraph:
         """Get the company knowledge graph around a stock: its people, products and peers.
@@ -2836,7 +2870,96 @@ class SentiSenseClient:
             self._get(f"/api/v1/analyst/people/{_segment(slug, 'slug')}/calls", params=params).json(),
         )
 
+    # Consumer Pulse
+
+    def get_pulse_trending(
+        self, *, window: Optional[Literal["7d", "30d"]] = None,
+        kind: Optional[Literal["product", "company"]] = None,
+        limit: Optional[int] = None,
+    ) -> PulseTrending:
+        """Consumer Pulse: trending products or companies by changes in attention.
+
+        Both surges and declines qualify. Choose a 7d or 30d window and 1 to 60 rows.
+        For mention volume and weekly growth use get_tracker("trending-products").
+        Pulse measures attention to products as a signal for public companies,
+        not a list of things to buy.
+        """
+        params = {"window": window, "kind": kind, "limit": limit}
+        return PulseTrending.from_dict(self._get(
+            "/api/v1/pulse/trending", params={k: v for k, v in params.items() if v is not None}
+        ).json())
+
+    def get_pulse_stock_products(
+        self, ticker: str, *, days: Optional[int] = None
+    ) -> PulseStockProducts:
+        """Consumer Pulse: product attention for a ticker over the requested days.
+
+        Read windowDays for the history served. Pulse measures attention to
+        products as a signal for public companies, not a list of things to buy.
+        """
+        return PulseStockProducts.from_dict(self._get(
+            f"/api/v1/pulse/stocks/{_segment(ticker.upper(), 'ticker', strict=True)}",
+            params={"days": days} if days is not None else {},
+        ).json())
+
+    def get_pulse_company_social(
+        self, handle: str, *, window: Optional[Literal["7d", "30d"]] = None,
+        series: Optional[bool] = None,
+    ) -> PulseCompanySocial:
+        """Consumer Pulse: brand mentions and product attention by ticker or company slug.
+
+        Choose 7d or 30d. Request series for daily platform readings when available.
+        Pulse measures attention to products as a signal for public companies,
+        not a list of things to buy.
+        """
+        params: Dict[str, str] = {}
+        if window is not None:
+            params["window"] = window
+        if series is not None:
+            params["series"] = str(series).lower()
+        return PulseCompanySocial.from_dict(self._get(
+            f"/api/v1/pulse/companies/{_segment(handle, 'handle', strict=True)}/social",
+            params=params,
+        ).json())
+
+    def get_pulse_entities(
+        self, ids: List[str], *, days: Optional[int] = None
+    ) -> PulseEntities:
+        """Consumer Pulse: product attention rows, not entity records, for slugs or tickers.
+
+        Sends one request for all ids. The API accepts 10 distinct entities on
+        FREE and 60 on PRO. Pulse measures attention to products as a signal for
+        public companies, not a list of things to buy.
+        """
+        if not isinstance(ids, list):
+            raise TypeError("ids must be a list of slugs or tickers")
+        params: Dict[str, Any] = {"ids": ",".join(ids)}
+        if days is not None:
+            params["days"] = days
+        return PulseEntities.from_dict(self._get("/api/v1/pulse/entities", params=params).json())
+
+    def get_pulse_discoveries(self, *, limit: Optional[int] = None) -> PulseDiscoveries:
+        """Consumer Pulse: new discoveries from product attention and brand mentions.
+
+        Returns up to 20 discoveries, newest first. Pulse measures attention to
+        products as a signal for public companies, not a list of things to buy.
+        """
+        return PulseDiscoveries.from_dict(self._get(
+            "/api/v1/pulse/discoveries", params={"limit": limit} if limit is not None else {}
+        ).json())
+
     # ── Ontology endpoints ──────────────────────────────────────
+
+    def get_entity(self, entity_id: str) -> EntityDetail:
+        """Consumer Pulse: look up the entity behind brand mentions by urlSlug, not ticker.
+
+        Get its profile, latest metrics and relationships. Pulse measures
+        attention to products as a signal for public companies, not a list
+        of things to buy.
+        """
+        return EntityDetail.from_dict(self._get(
+            f"/api/v1/ontology/entities/{_segment(entity_id, 'entity_id', strict=True)}"
+        ).json())
 
     def get_popular_entities(self) -> List[OntologyEntity]:
         """Get popular ontology entities (useful for search suggestions).
@@ -3826,7 +3949,13 @@ class SentiSenseClient:
         filter: Optional[Union[str, Mapping[str, str]]] = None,
         **params: Any,
     ) -> PreviewResult[TrackerSnapshot]:
-        """Return the standardized snapshot envelope for one tracker.
+        """Consumer Pulse: the trending-products tracker ranks mention volume and weekly growth.
+
+        Use get_pulse_trending() for changes across attention sources, including
+        declines. Pulse measures attention to products as a signal for public
+        companies, not a list of things to buy.
+
+        Return the standardized snapshot envelope for one tracker.
 
         The wire response is the unified preview envelope
         ``{isPreview, previewReason, totalCount?, data: TrackerSnapshot}``;

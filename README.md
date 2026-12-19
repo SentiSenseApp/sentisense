@@ -82,7 +82,7 @@ if not status.ok:
 
 Most methods return a typed object or a list of them. Every object also works like a dict, so `price.currentPrice` and `price["currentPrice"]` are the same. A field the API sends that the object does not declare yet is still there: read it with `price.get("name")`, and `price.extra_fields` lists them.
 
-Endpoints with a free preview return a `PreviewResult`. You read it exactly like the full data, and it tells you whether you got a preview:
+Most endpoints with a free preview return a `PreviewResult`. Consumer Pulse puts `isPreview` and any `withheldFields` beside `rows` or `products`. For a `PreviewResult`, check `is_preview` before reading the rows.
 
 ```python
 trades = client.get_insider_trades("NVDA")
@@ -110,6 +110,7 @@ Each section lists the methods and links to the API docs page that explains ever
 | `get_stock_quote(ticker)` | Day range, 52-week range, market cap, P/E, EPS, dividend yield |
 | `get_stock_profile(ticker)` | Company profile |
 | `get_stock_entities(ticker)` | People, products and organizations linked to a stock |
+| `get_what_changed(ticker, form=None, limit=None)` | Compare SEC risk factors across filings of the same form |
 | `get_stock_graph(ticker, depth=1, cap=75)` | The company's knowledge graph: people, products and peers |
 | `get_similar_stocks(ticker, limit=5)` | Peers with their prices |
 | `get_stock_etfs(ticker, limit=None)` | The ETFs that hold a stock, heaviest weight first |
@@ -386,10 +387,23 @@ Tracker rows keep any column we don't type yet, so `row.get("marketCap")` works.
 
 <a id="knowledge-base"></a>
 
+### Consumer Pulse (product and brand attention)
+
+Track changes in product attention and brand mentions as signals for public companies. Trending products include both gains and declines. This is not a list of things to buy.
+
+```python
+result = client.get_pulse_trending(window="7d", kind="product", limit=10)
+for row in result.rows:
+    print(row.name, row.attention.trend if row.attention else None)
+```
+
+Use `get_pulse_stock_products(ticker)` for a company's products, `get_pulse_company_social(handle)` for social activity, `get_pulse_entities(ids)` for attention rows by slug or ticker, and `get_pulse_discoveries()` for new discoveries. [Consumer Pulse](https://sentisense.ai/docs/api/pulse/) and [Social Pulse](https://sentisense.ai/docs/api/social-pulse/)
+
 ### Ontology
 
 | Method | Description |
 |--------|-------------|
+| `get_entity(entity_id)` | Profile and relationships by `urlSlug`, not ticker |
 | `get_popular_entities()` | The most-followed people, products and companies |
 | `search_entities(q, type=None, limit=None)` | Find a person, company, product or topic by name, with the `urlSlug` that `get_metrics` takes |
 

@@ -312,6 +312,10 @@ _SLOTS_PER_METHOD = Counter(row[0] for row in SLOTS)
 
 # Methods that also refuse an empty or whitespace-only argument, tested in their own files.
 _STRICT_METHODS = {
+    "get_pulse_stock_products",
+    "get_pulse_company_social",
+    "get_entity",
+    "get_what_changed",
     "get_metrics_slices",
     "get_event_counts",
     "get_headline_scores",
