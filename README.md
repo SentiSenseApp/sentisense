@@ -135,9 +135,9 @@ For a fund, use `get_etf_quote`. `get_stock_quote` accepts a fund ticker but lea
 | `get_fundamentals_history(ticker, timeframe=None, limit=None)` | Up to 40 quarters or 20 years of statements, newest first, with each period's SEC sources when we hold them |
 | `get_fundamentals_pe(ticker, interval=None, range=None, from_date=None, to_date=None)` | Trailing and forward P/E now, and trailing P/E over time from the filings public at each date |
 | `get_historical_revenue(ticker)` | Revenue over time |
-| `get_short_interest(ticker)` | Short interest by settlement date |
+| `get_short_interest(ticker, limit=None)` | Short interest by settlement date |
 | `get_float(ticker)` | Shares available to trade |
-| `get_short_volume(ticker)` | Daily short-sale volume |
+| `get_short_volume(ticker, limit=None)` | Daily short-sale volume |
 
 Figures are in the company's own currency (`reportedCurrency`), never converted. [Fundamentals in the Stocks API docs](https://sentisense.ai/docs/api/stocks/)
 
@@ -198,7 +198,7 @@ Check `rated` first, because an unrated stock comes back as a normal response. E
 | `get_documents_by_entity(entity_id)` | Posts about a person, product or company |
 | `search_documents(query, source=None, days=None, limit=None)` | Search news and social in plain language |
 | `get_documents_by_source(source, days=None, hours=None, limit=None, sort=None)` | The latest from one source |
-| `get_stories(limit=None, days=None, offset=None, filter_hours=None)` | Today's stories, each a cluster of related coverage |
+| `get_stories(limit=None, days=None, offset=None, filter_hours=None, ticker=None)` | Today's stories, each a cluster of related coverage |
 | `search_stories(query, days=7, limit=20)` | Search stories, newest first |
 | `get_story_detail(story_id)` | One story in full, with the bull and bear views |
 | `get_stories_by_ticker(ticker, limit=None)` | Stories about one stock |
@@ -265,12 +265,12 @@ print(f"{len(page)} of {page.total_count} disclosures")
 |--------|-------------|
 | `get_institutional_quarters()` | The 13F quarters we hold, newest first |
 | `get_institutional_flows(report_date=None, limit=50)` | The quarter's biggest inflows and outflows |
-| `get_stock_holders(ticker, report_date=None, limit=None, offset=None, sort_by=None, sort_dir=None)` | Who holds a stock |
+| `get_stock_holders(ticker, report_date=None, limit=None, offset=None, sort_by=None, sort_dir=None)` | Who holds a stock. With a limit, sort by `sharesChange` for changes in share count |
 | `get_stock_holders_history(ticker, quarters=None)` | A stock's institutional ownership, quarter by quarter |
 | `get_activist_positions(report_date)` | Activist positions for a quarter |
 | `get_institution_detail(slug_or_cik, limit=None, offset=None, sort_by=None, sort_dir=None, change_type=None, q=None, min_weight=None)` | One fund's holdings and what changed since its last filing |
 | `get_institution_history(slug_or_cik, quarters=None, tickers=None)` | One fund's book, filing by filing |
-| `list_institutions(category=None, min_aum_usd=None, limit=50, offset=0)` | Find funds, largest first |
+| `list_institutions(*, category=None, min_aum_usd=None, limit=50, offset=0, sort="aumDesc", quarter=None, q=None)` | Find funds by name or slug |
 | `get_institutional_bond_flows(report_date)` | Convertible bonds institutions reported for a quarter: up to 50 companies, largest total value first |
 | `get_institutional_option_flows(report_date)` | Calls and puts institutions reported for a quarter: up to 50 tickers, largest total value first |
 
@@ -294,7 +294,7 @@ for holder in top.holders:
 | `get_analyst_called_it(ticker, limit=None)` | Which analysts called the stock's big moves |
 | `get_analyst_actions(ticker, lookback_days=90)` | Upgrades and downgrades, with each firm's price target |
 | `get_analyst_estimates(ticker)` | EPS estimates and past surprises |
-| `get_analyst_market_activity(lookback_days=30)` | Analyst actions across every stock |
+| `get_analyst_market_activity(lookback_days=30, *, limit=None, offset=None, action_types=None)` | Analyst actions across every stock |
 | `get_analyst_coverage(ticker, lookback_days=None)` | Who covers a stock and what they said last |
 | `get_analyst_profile(slug)` | One analyst and the stocks they cover |
 | `get_analyst_calls(slug, limit=None, offset=None)` | One analyst's price target notes, newest first |

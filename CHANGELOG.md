@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.90.0
+
+### Added
+
+- Filter `get_stories` by `ticker` and search `list_institutions` by name or slug with `q`.
+- Sort `get_stock_holders` by `sharesChange` when you supply a `limit`.
+- Page through `get_analyst_market_activity` with `limit` and `offset`, and filter by `action_types`.
+- Set `limit` on `get_short_interest` and `get_short_volume` to request a shorter history.
+
 ## 0.89.0
 
 ### Added

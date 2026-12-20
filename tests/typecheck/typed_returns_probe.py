@@ -114,7 +114,8 @@ def read_stories_metrics_and_institutions(client: SentiSenseClient) -> None:
     legs: List[InstitutionOptionPosition] = detail["optionPositions"]
     put_call: str = legs[0]["putCall"]
     successor_slug: Optional[str] = detail["successor"]["urlSlug"]
-    page = client.list_institutions(category="HEDGE_FUND", sort="nameAsc")
+    client.get_stock_holders("AAPL", limit=3, sort_by="sharesChange")
+    page = client.list_institutions(category="HEDGE_FUND", sort="nameAsc", q="Capital")
     slug: str = page["institutions"][0]["urlSlug"]
     member_slug: str = client.get_politician_directory(q="pelosi")["members"][0]["urlSlug"]
 

@@ -1234,11 +1234,11 @@ class SentiSenseClient:
             "/api/v1/stocks/fundamentals/historical/revenue", params={"ticker": ticker}
         ).json()
 
-    def get_short_interest(self, ticker: str) -> ShortInterest:
+    def get_short_interest(self, ticker: str, limit: Optional[int] = None) -> ShortInterest:
         """Get short interest metrics (FINRA bi-monthly settlement data).
 
         Returns ``{"ticker", "count", "dataPoints"}``. ``dataPoints`` is newest first
-        (the API returns the 24 most recent settlement dates), each with:
+        (24 settlement dates by default), each with:
 
         - ``shortInterest``: shares sold short and not yet covered, in shares.
         - ``daysToCover``: ``shortInterest`` divided by ``avgDailyVolume``, in days.
@@ -1250,10 +1250,12 @@ class SentiSenseClient:
 
         Args:
             ticker: Stock ticker symbol (e.g. ``"GME"``).
+            limit: Maximum number of settlement dates.
         """
-        return self._get(
-            "/api/v1/stocks/short-interest", params={"ticker": ticker}
-        ).json()
+        params: Dict[str, Any] = {"ticker": ticker}
+        if limit is not None:
+            params["limit"] = limit
+        return self._get("/api/v1/stocks/short-interest", params=params).json()
 
     def get_float(self, ticker: str) -> FloatInfo:
         """Get float information (shares available for public trading).
@@ -1282,11 +1284,11 @@ class SentiSenseClient:
         """
         return self._get("/api/v1/stocks/float", params={"ticker": ticker}).json()
 
-    def get_short_volume(self, ticker: str) -> ShortVolume:
+    def get_short_volume(self, ticker: str, limit: Optional[int] = None) -> ShortVolume:
         """Get daily short-sale volume (FINRA), distinct from short interest.
 
         Returns ``{"ticker", "count", "dataPoints"}``. ``dataPoints`` is newest first
-        (the API returns the 90 most recent trading days), each with:
+        (90 trading days by default), each with:
 
         - ``shortVolume``: shares sold short that day on the reporting venues.
         - ``totalVolume``: total shares traded that day on the same reporting venues.
@@ -1301,10 +1303,12 @@ class SentiSenseClient:
 
         Args:
             ticker: Stock ticker symbol.
+            limit: Maximum number of trading days.
         """
-        return self._get(
-            "/api/v1/stocks/short-volume", params={"ticker": ticker}
-        ).json()
+        params: Dict[str, Any] = {"ticker": ticker}
+        if limit is not None:
+            params["limit"] = limit
+        return self._get("/api/v1/stocks/short-volume", params=params).json()
 
     # ── Institutional flow endpoints ────────────────────────────
 
@@ -1348,7 +1352,7 @@ class SentiSenseClient:
         *,
         limit: Optional[int] = None,
         offset: Optional[int] = None,
-        sort_by: Optional[Literal["shares", "valueUsd", "sharesChangePct"]] = None,
+        sort_by: Optional[Literal["shares", "valueUsd", "sharesChange", "sharesChangePct"]] = None,
         sort_dir: Optional[Literal["asc", "desc"]] = None,
     ) -> StockHoldersResult:
         """Get institutional holders for a specific stock.
@@ -1407,8 +1411,8 @@ class SentiSenseClient:
                 are capped server-side. Omit for the full list.
             offset: Row offset to start from, for paging with ``limit``. Server
                 default is 0.
-            sort_by: Sort field, one of "shares" (server default), "valueUsd", or
-                "sharesChangePct".
+            sort_by: With limit, sort by "shares" (default), "valueUsd",
+                "sharesChange" (change in share count) or "sharesChangePct".
             sort_dir: Sort direction, "desc" (server default) or "asc".
         """
         params: Dict[str, Any] = {}
@@ -1715,6 +1719,7 @@ class SentiSenseClient:
         offset: int = 0,
         sort: Literal["aumDesc", "aumAsc", "nameAsc"] = "aumDesc",
         quarter: Optional[str] = None,
+        q: Optional[str] = None,
     ) -> InstitutionList:
         """Discover institutions: a paginated, AUM-ranked list of filers.
 
@@ -1739,6 +1744,7 @@ class SentiSenseClient:
             sort: ``"aumDesc"`` (default), ``"aumAsc"``, or ``"nameAsc"``.
             quarter: AUM snapshot quarter as ``YYYYQN`` (e.g. ``"2026Q1"``);
                 defaults to the latest available quarter.
+            q: Case-insensitive match on the display name or URL slug (up to 100 characters).
         """
         params: Dict[str, Any] = {"limit": limit, "offset": offset, "sort": sort}
         if category is not None:
@@ -1747,6 +1753,8 @@ class SentiSenseClient:
             params["minAumUsd"] = min_aum_usd
         if quarter is not None:
             params["quarter"] = quarter
+        if q is not None:
+            params["q"] = q
         resp = self._get("/api/v1/institutional/institutions", params=params).json()
         return resp.get("data", resp)
 
@@ -2716,10 +2724,15 @@ class SentiSenseClient:
     def get_analyst_market_activity(
         self,
         lookback_days: int = 30,
+        *,
+        limit: Optional[int] = None,
+        offset: Optional[int] = None,
+        action_types: Optional[Sequence[str]] = None,
     ) -> PreviewResult[List[AnalystAction]]:
         """Get market-wide recent analyst actions across all covered tickers.
 
-        Free users receive the 5 most recent actions; PRO users receive the full list.
+        Free keys can read the first 50 matching actions. ``total_count`` counts all matching
+        actions before paging.
 
         Rows have the same keys as :meth:`get_analyst_actions`, including
         ``priceTarget`` and ``priorPriceTarget`` (PRO; ``None`` on free preview rows).
@@ -2729,13 +2742,21 @@ class SentiSenseClient:
 
         Args:
             lookback_days: Days of history to return (default 30).
+            limit: Page size (default 50, maximum 500).
+            offset: Matching rows to skip (default 0).
+            action_types: Any combination of UPGRADE, DOWNGRADE, INITIATE,
+                REITERATE and OTHER.
         """
-        return self._unwrap(
-            self._get(
-                "/api/v1/analyst/activity",
-                params={"lookbackDays": lookback_days},
-            ).json(),
-        )
+        params: Dict[str, Any] = {"lookbackDays": lookback_days}
+        if limit is not None:
+            params["limit"] = limit
+        if offset is not None:
+            params["offset"] = offset
+        if action_types:
+            params["actionTypes"] = (
+                action_types if isinstance(action_types, str) else ",".join(action_types)
+            )
+        return self._unwrap(self._get("/api/v1/analyst/activity", params=params).json())
 
     def get_analyst_coverage(
         self,
@@ -3429,6 +3450,7 @@ class SentiSenseClient:
         days: Optional[int] = None,
         offset: Optional[int] = None,
         filter_hours: Optional[int] = None,
+        ticker: Optional[str] = None,
     ) -> List[Story]:
         """Get AI-curated news story clusters.
 
@@ -3446,6 +3468,7 @@ class SentiSenseClient:
             days: Look back N days.
             offset: Pagination offset.
             filter_hours: Filter stories from last N hours.
+            ticker: Filter by stock symbol. With a ticker, the page size is capped at 20.
         """
         params: Dict[str, Any] = {}
         if limit is not None:
@@ -3456,6 +3479,8 @@ class SentiSenseClient:
             params["offset"] = offset
         if filter_hours is not None:
             params["filterHours"] = filter_hours
+        if ticker is not None:
+            params["ticker"] = ticker
         return self._parse_list(self._get("/api/v1/documents/stories", params=params).json(), Story)
 
     def search_stories(

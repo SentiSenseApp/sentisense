@@ -215,6 +215,15 @@ class TestStockEndpoints:
         )
         assert result["shortVolume"] == 500000
 
+    @pytest.mark.parametrize("metric", ["interest", "volume"])
+    @patch.object(SentiSenseClient, "_get")
+    def test_short_history_limit(self, mock_get, client, metric):
+        mock_get.return_value = _mock_response(json_data={"count": 0, "dataPoints": []})
+        getattr(client, f"get_short_{metric}")("AAPL", limit=3)
+        mock_get.assert_called_once_with(
+            f"/api/v1/stocks/short-{metric}", params={"ticker": "AAPL", "limit": 3}
+        )
+
 
 class TestOntologyEndpoints:
     ROWS = [{"id": "e-1", "displayName": "Apple Inc.", "type": "COMPANY", "urlSlug": "apple"}]
@@ -472,6 +481,24 @@ class TestInstitutionalEndpoints:
         assert result.filerCount == 578
         assert result.baselineFilerCount == 8789
 
+    @pytest.mark.parametrize("q", [None, "A & B"])
+    @patch.object(SentiSenseClient, "_get")
+    def test_list_institutions_name_search(self, mock_get, client, q):
+        mock_get.return_value = _mock_response(json_data={"data": {"institutions": []}})
+        client.list_institutions(q=q, limit=3, category="BANK")
+        params = {"limit": 3, "offset": 0, "sort": "aumDesc", "category": "BANK"}
+        if q is not None:
+            params["q"] = q
+        mock_get.assert_called_once_with("/api/v1/institutional/institutions", params=params)
+
+    @patch.object(SentiSenseClient, "_get")
+    def test_holders_by_shares_change(self, mock_get, client):
+        mock_get.return_value = _mock_response(json_data={"data": {"holders": []}})
+        client.get_stock_holders("AAPL", limit=5, sort_by="sharesChange")
+        mock_get.assert_called_once_with(
+            "/api/v1/institutional/holders/AAPL", params={"limit": 5, "sortBy": "sharesChange"}
+        )
+
     @patch.object(SentiSenseClient, "_get")
     def test_get_stock_holders(self, mock_get, client):
         mock_get.return_value = _mock_response(json_data=[])
@@ -640,6 +667,15 @@ class TestDocumentEndpoints:
         mock_get.assert_called_once_with(
             "/api/v1/documents/stories",
             params={"limit": 5},
+        )
+
+    @patch.object(SentiSenseClient, "_get")
+    def test_get_stories_ticker_and_window(self, mock_get, client):
+        mock_get.return_value.json.return_value = []
+        client.get_stories(5, None, 2, 48, ticker="NVDA")
+        mock_get.assert_called_once_with(
+            "/api/v1/documents/stories",
+            params={"limit": 5, "offset": 2, "filterHours": 48, "ticker": "NVDA"},
         )
 
     @patch.object(SentiSenseClient, "_get")
@@ -1388,6 +1424,29 @@ class TestStockQuoteReportedCurrency:
         result = client.get_stock_quote("TSM")
         assert result.reportedCurrency is None
         assert result.epsTTM is None
+
+
+class TestAnalystMarketActivity:
+    @pytest.mark.parametrize("actions, expected", [
+        (["UPGRADE", "DOWNGRADE"], "UPGRADE,DOWNGRADE"),
+        ("UPGRADE", "UPGRADE"),
+    ])
+    @patch.object(SentiSenseClient, "_get")
+    def test_filtered_page(self, mock_get, client, actions, expected):
+        mock_get.return_value = _mock_response(json_data={"data": [], "totalCount": 10})
+        result = client.get_analyst_market_activity(7, limit=3, offset=0, action_types=actions)
+        mock_get.assert_called_once_with(
+            "/api/v1/analyst/activity",
+            params={"lookbackDays": 7, "limit": 3, "offset": 0, "actionTypes": expected},
+        )
+        assert result.total_count == 10
+
+    @pytest.mark.parametrize("options", [{}, {"action_types": []}])
+    @patch.object(SentiSenseClient, "_get")
+    def test_no_filters(self, mock_get, client, options):
+        mock_get.return_value = _mock_response(json_data={"data": []})
+        client.get_analyst_market_activity(**options)
+        mock_get.assert_called_once_with("/api/v1/analyst/activity", params={"lookbackDays": 30})
 
 
 class TestAnalystConsensusHistory:
