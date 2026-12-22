@@ -772,6 +772,7 @@
       "type": "COMPANY",
       "urlSlug": "Example-Phones",
       "relatedStock": null,
+      "cik": "0000000123",
       "iconUrl": null,
       "title": null,
       "category": null,

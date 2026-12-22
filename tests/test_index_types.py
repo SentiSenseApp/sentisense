@@ -210,3 +210,39 @@ class TestGetIndexHistory:
         )
         result = client.get_index_history("ai-sentiment")
         assert result.history[0].value is None
+
+
+class TestIndexHistorySmoothed:
+    @patch.object(SentiSenseClient, "_get")
+    def test_parses_smoothed_and_its_window(self, mock_get, client):
+        mock_get.return_value = _mock_response(
+            {
+                "indexId": "ai-sentiment",
+                "displayName": "AI Sentiment",
+                "scale": "SENTIMENT",
+                "days": 180,
+                "smoothingDays": 7,
+                "history": [
+                    {"date": "2026-05-18", "value": 0.14, "smoothed": None},
+                    {"date": "2026-05-19", "value": 0.09, "smoothed": 0.12},
+                ],
+            }
+        )
+        result = client.get_index_history("ai-sentiment")
+        assert result.smoothingDays == 7
+        assert result.history[0].smoothed is None
+        assert result.history[1].smoothed == 0.12
+        assert result.history[1].value == 0.09
+
+    @patch.object(SentiSenseClient, "_get")
+    def test_absent_or_null_window_reads_as_none(self, mock_get, client):
+        mock_get.return_value = _mock_response(
+            {
+                "indexId": "fed-sentiment",
+                "days": 180,
+                "history": [{"date": "2026-05-18", "value": 0.08}],
+            }
+        )
+        result = client.get_index_history("fed-sentiment")
+        assert result.smoothingDays is None
+        assert result.history[0].smoothed is None

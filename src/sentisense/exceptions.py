@@ -96,8 +96,9 @@ class NetworkError(SentiSenseError, requests.exceptions.ConnectionError):
 
     Refused connections and unknown hosts (``EAI_NONAME``) fail immediately. The client
     retries temporary DNS failures (``EAI_AGAIN``) up to ``max_retries`` times with backoff.
-    Both DNS failures carry ``code == "ENOTFOUND"``. Dropped connections, proxy and TLS
-    failures, and timeouts also use the configured retry limit.
+    Both DNS failures carry ``code == "ENOTFOUND"``. A proxy that answers with a refusal
+    (403, 407) also fails immediately. Dropped connections, other proxy failures, TLS
+    failures and timeouts use the configured retry limit.
 
     ``status_code`` is ``None``, because no response arrived. ``code`` names the failure:
     ``"timeout"`` when no response arrived within ``timeout``, ``"proxy_error"`` when a proxy

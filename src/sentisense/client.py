@@ -211,6 +211,21 @@ def _is_temporary_dns_failure(exc: BaseException) -> bool:
     return False
 
 
+_PROXY_ANSWER = re.compile(r"Tunnel connection failed: (\d{3})\b")
+
+
+def _is_proxy_refusal(exc: BaseException) -> bool:
+    """Whether a proxy answered and said no (403, 407, ...), which the next attempt will not change.
+
+    A proxy that could not be reached, or that answered 5xx, may recover and is retried.
+    """
+    for cause in _exception_chain(exc):
+        answer = _PROXY_ANSWER.search(str(cause)) if isinstance(cause, OSError) else None
+        if answer:
+            return answer.group(1).startswith("4")
+    return False
+
+
 def _exception_chain(exc: BaseException) -> List[BaseException]:
     """``exc`` and the exceptions behind it, outermost first, as requests and urllib3 nest them."""
     chain: List[BaseException] = []
@@ -375,7 +390,8 @@ class SentiSenseClient:
     """Official Python client for the SentiSense market intelligence API.
 
     Temporary DNS failures (``EAI_AGAIN``) retry up to ``max_retries`` times, three by
-    default. Unknown hosts (``EAI_NONAME``) and refused connections fail immediately.
+    default. Unknown hosts (``EAI_NONAME``), refused connections and a proxy's refusal
+    (403, 407) fail immediately.
 
     Usage::
 
@@ -430,6 +446,8 @@ class SentiSenseClient:
                 if failure.code == "ECONNREFUSED" or attempt >= self.max_retries:
                     raise failure from exc
                 if failure.code == "ENOTFOUND" and not _is_temporary_dns_failure(exc):
+                    raise failure from exc
+                if failure.code == "proxy_error" and _is_proxy_refusal(exc):
                     raise failure from exc
                 time.sleep(min(1.0 * (2 ** attempt), 60.0) + random.random())
                 continue
@@ -2975,7 +2993,7 @@ class SentiSenseClient:
     # ── Ontology endpoints ──────────────────────────────────────
 
     def get_entity(self, entity_id: str) -> EntityDetail:
-        """Get one ontology entity by its ``urlSlug``, not a ticker.
+        """Get one ontology entity by its ``urlSlug`` or ticker.
 
         Returns who or what it is, its curated profile, 7-day average metrics and up to
         eight related entities, each with the relationship that ties it to this one. Find

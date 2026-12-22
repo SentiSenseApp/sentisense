@@ -91,6 +91,8 @@ if trades.is_preview:
     print(trades.upgrade["message"])
 ```
 
+There are two shapes under a `PreviewResult`. Some methods, such as `get_insider_trades`, put typed objects in `result.data`; others, such as `get_stock_sentiment`, put a plain dict there, read as `result.data["sentisenseScore"]`. The wrapper's own names are snake_case (`is_preview`, `total_count`); the fields inside are the API's camelCase names. `to_dict()` turns any result or object into plain data for `json.dumps`.
+
 `trades.sample_company` is `True` when a free key got the full data because the ticker is a sample company.
 
 Document searches return a `DocumentSearchResponse` with the rows in `.documents`. How previews, paging, retries and errors work across both SDKs is on one page: [Using the Python and Node SDKs](https://sentisense.ai/docs/support/using-the-python-and-node-sdks/).

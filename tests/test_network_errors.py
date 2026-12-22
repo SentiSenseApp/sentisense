@@ -76,9 +76,9 @@ def _dns_failure(code=socket.EAI_NONAME):
     return requests.exceptions.ConnectionError(MaxRetryError(None, "/x", reason=reason))
 
 
-def _proxy_403():
+def _proxy_403(answer="403 Forbidden"):
     reason = Urllib3ProxyError(
-        "Unable to connect to proxy", OSError("Tunnel connection failed: 403 Forbidden")
+        "Unable to connect to proxy", OSError(f"Tunnel connection failed: {answer}")
     )
     return requests.exceptions.ProxyError(MaxRetryError(None, "/x", reason=reason))
 
@@ -88,6 +88,23 @@ def slept(monkeypatch):
     waits = []
     monkeypatch.setattr(client_module.time, "sleep", waits.append)
     return waits
+
+
+class TestProxyAnswers:
+    @pytest.mark.parametrize("answer", ["403 Forbidden", "407 Proxy Authentication Required"])
+    def test_a_refusal_is_not_retried(self, slept, answer):
+        client = _client([_proxy_403(answer)], max_retries=3)
+        with pytest.raises(NetworkError) as excinfo:
+            client.get_market_status()
+        assert excinfo.value.code == "proxy_error"
+        assert "gave up" not in str(excinfo.value)
+        assert slept == []
+
+    def test_a_proxy_server_error_is_retried(self, slept):
+        client = _client([_proxy_403("502 Bad Gateway")] * 3, max_retries=2)
+        with pytest.raises(NetworkError, match="gave up after 3 attempts"):
+            client.get_market_status()
+        assert len(slept) == 2
 
 
 class TestWrapping:

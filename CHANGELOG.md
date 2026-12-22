@@ -8,6 +8,36 @@
 - Sort `get_stock_holders` by `sharesChange` when you supply a `limit`.
 - Page through `get_analyst_market_activity` with `limit` and `offset`, and filter by `action_types`.
 - Set `limit` on `get_short_interest` and `get_short_volume` to request a shorter history.
+- `to_dict()` on every model and on `PreviewResult` returns plain, JSON-ready data under the API's
+  own field names, fields the model does not declare included.
+- `IndexHistoryPoint.smoothed` and `IndexHistoryResponse.smoothingDays`: the trailing mean of the
+  published readings, and the number of calendar days behind it.
+- `matchedEntities` on `DocumentSearchResponse`: the entities a search resolved to, typed by the new
+  `MatchedEntity`. Set by `search_documents` and `get_documents_by_entity`.
+- `cik` on the entity `get_entity` returns: a company's SEC number, as ten-digit text.
+- `epsBasis` on quarterly analyst estimates and on past surprises, and `actualRevenue` on past
+  surprises.
+
+### Changed
+
+- Reading a name that does not exist says what the object is and what to write instead: `is_preview`
+  for `isPreview`, `price.currentPrice` for `price.current_price`, `result.data["..."]` for a
+  dictionary payload. It is still an `AttributeError`.
+- A price the response does not carry now reads as `None`, not `0.0`, on `StockPrice`,
+  `ExtendedHoursInfo`, `EarningsReaction`, `EarningsOutcomeStatistics` and
+  `RankedReportedEarnings.importance`. A price sent as `null` already read as `None`.
+
+### Fixed
+
+- `StockPrice.extendedHours` and `StockQuote.extendedHours` are `ExtendedHoursInfo` objects, as
+  typed, so `price.extendedHours.price` works. They came back as plain dictionaries;
+  `extendedHours["price"]` and `.get("price")` still work.
+- A proxy that refuses the connection (a 4xx answer such as 403 or 407) raises `NetworkError` at
+  once instead of after four attempts. A proxy's 5xx answer is still retried.
+
+### Deprecated
+
+- `StockRating.betaNotice`, which is now always an empty string.
 
 ## 0.89.0
 

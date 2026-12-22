@@ -20,6 +20,7 @@ from typing import (
     Dict,
     FrozenSet,
     Generic,
+    Iterable,
     Iterator,
     List,
     Literal,
@@ -42,6 +43,10 @@ class AnalystEarningsSurprise(TypedDict, total=False):
     ``(actualEps - estimateEps) * 100 / abs(estimateEps)``. It is null when either
     EPS is missing or the estimate is zero. ``surprisePercent`` remains the
     original fraction rounded to two decimals (``0.03`` means about 3%).
+
+    ``actualRevenue`` is the revenue the company reported for the quarter, in whole
+    units of its statement currency, and ``None`` when the quarter or its revenue line
+    cannot be established.
     """
 
     periodLabel: Optional[str]
@@ -51,6 +56,8 @@ class AnalystEarningsSurprise(TypedDict, total=False):
     surprisePercent: Optional[float]
     surprisePct: Optional[float]
     surpriseFlag: Optional[str]  # SIGN_FLIP or OUTSIZED when surprisePct is withheld.
+    epsBasis: Optional[str]  # Basis of actualEps: gaap, adjusted or unknown.
+    actualRevenue: Optional[float]  # Whole units of the statement currency.
 
 
 class AnalystEstimate(TypedDict, total=False):
@@ -78,6 +85,10 @@ class AnalystEstimate(TypedDict, total=False):
     52/53-week year) names that month. Both are quarter-row fields: ``None`` on the
     year rows and when not established, and absent on older responses, so read them
     with ``row.get(...)``.
+
+    ``epsBasis`` (``"gaap"``, ``"adjusted"`` or ``"unknown"``) is on the quarter rows
+    only. It is the basis of the company's latest reported quarter, which the estimate is
+    assumed to share.
     """
 
     periodLabel: Optional[str]
@@ -93,6 +104,7 @@ class AnalystEstimate(TypedDict, total=False):
     revenueMean: Optional[float]
     revenueHigh: Optional[float]
     numberOfAnalystsRevenue: Optional[int]
+    epsBasis: Optional[str]  # Quarter rows only.
 
 
 class AnalystEstimates(TypedDict, total=False):
@@ -1179,6 +1191,26 @@ def _with_extra(obj: Any, data: Any) -> Any:
     return obj
 
 
+def _plain(value: Any) -> Any:
+    """``value`` with every model inside it turned into a plain dictionary."""
+    if isinstance(value, (APIModel, PreviewResult)):
+        return value.to_dict()
+    if isinstance(value, Mapping):
+        return {key: _plain(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain(item) for item in value]
+    return value
+
+
+def _same_name(name: str, candidates: Iterable[str]) -> Optional[str]:
+    """The candidate that is ``name`` in another spelling (``current_price``, ``currentPrice``)."""
+    folded = name.replace("_", "").lower()
+    for candidate in candidates:
+        if candidate != name and candidate.replace("_", "").lower() == folded:
+            return candidate
+    return None
+
+
 @dataclass
 class APIModel:
     """Base class providing dict-style access on dataclass instances.
@@ -1215,9 +1247,12 @@ class APIModel:
                 extra = _extra_of(self)
                 if name in extra:
                     return extra[name]
-            raise AttributeError(
-                f"{type(self).__name__!r} object has no attribute {name!r}"
-            )
+            message = f"{type(self).__name__!r} object has no attribute {name!r}"
+            if not name.startswith("_"):
+                meant = _same_name(name, [*_declared_fields(type(self)), *_extra_of(self)])
+                if meant:
+                    message += f". Did you mean {meant!r}?"
+            raise AttributeError(message)
 
     @property
     def extra_fields(self) -> Mapping[str, Any]:
@@ -1227,6 +1262,17 @@ class APIModel:
         not yet part of the typed model, so read it with ``.get()``.
         """
         return MappingProxyType(dict(_extra_of(self)))
+
+    def to_dict(self) -> Dict[str, Any]:
+        """This object as a plain dictionary, ready for ``json.dumps``.
+
+        Keys are the API's own field names. Nested models are converted too, fields the
+        model does not declare are included, and a declared field the response did not
+        carry has its default, usually ``None``.
+        """
+        plain = {f.name: _plain(getattr(self, f.name)) for f in dataclasses.fields(self)}
+        plain.update((key, _plain(value)) for key, value in _extra_of(self).items())
+        return plain
 
     @classmethod
     def from_dict(cls, data: dict) -> "APIModel":
@@ -1303,6 +1349,8 @@ class PreviewResult(Generic[T]):
     For list-wrapped endpoints (e.g. ``get_politician_members()``), prefer
     ``result.data``, ``list(result)``, or ``for item in result`` over
     attribute access, since a list has no named fields to delegate to.
+
+    ``.to_dict()`` gives the whole result back as plain data, under the API's own names.
     """
 
     withheld_fields: Optional[List[str]] = None
@@ -1352,7 +1400,51 @@ class PreviewResult(Generic[T]):
             # "transparent" promise honest regardless of response shape.
             if isinstance(data, dict) and name in data:
                 return data[name]
-            raise
+            if name.startswith("_"):
+                raise
+        raise AttributeError(self._missing_attribute(name, data))
+
+    def _missing_attribute(self, name: str, data: Any) -> str:
+        """What to say when neither this result nor its payload has ``name``."""
+        message = f"{type(self).__name__!r} object has no attribute {name!r}"
+        meant = _same_name(name, vars(self))
+        if meant:
+            return f"{message}. Did you mean {meant!r}?"
+        if isinstance(data, Mapping):
+            meant = _same_name(name, [key for key in data if isinstance(key, str)])
+            if meant:
+                return f"{message}. The payload spells it {meant!r}: read result.data[{meant!r}]"
+            keys = [repr(key) for key in data]
+            listed = ", ".join(keys[:12]) + (", ..." if len(keys) > 12 else "")
+            return (
+                f"{message}, and its payload has no such key. The payload is a dictionary in "
+                f"result.data, with keys {listed or '(none)'}"
+            )
+        if isinstance(data, list):
+            return f"{message}. The payload is a list of {len(data)} rows: loop over it, or use result.data"
+        if data is None:
+            return f"{message}, and the response carries no data (result.data is None)"
+        meant = _same_name(name, _declared_fields(type(data)) if dataclasses.is_dataclass(data) else ())
+        if meant:
+            return f"{message}. The payload spells it {meant!r}: read result.data.{meant}"
+        return f"{message}, and neither does its payload, a {type(data).__name__!r} in result.data"
+
+    def to_dict(self) -> Dict[str, Any]:
+        """The envelope and its payload as plain data, ready for ``json.dumps``.
+
+        Keys are the API's own names (``isPreview``, ``totalCount``, ``data``). Envelope
+        fields the response did not carry are left out.
+        """
+        plain: Dict[str, Any] = {
+            "isPreview": self.is_preview,
+            "previewReason": self.preview_reason,
+            "data": _plain(self.data),
+        }
+        for name, value in vars(self).items():
+            if value is not None and name not in ("_data", "is_preview", "preview_reason"):
+                head, *rest = name.split("_")
+                plain[head + "".join(word.title() for word in rest)] = _plain(value)
+        return plain
 
     def __getitem__(self, key: Any) -> Any:
         return self._data[key]  # type: ignore[index]
@@ -1395,9 +1487,17 @@ class ExtendedHoursInfo(APIModel):
     """
 
     session: str = ""  # "pre" or "post"
-    price: float = 0.0
-    change: float = 0.0
-    changePercent: float = 0.0
+    # A price the response leaves out reads as None, never as a zero price.
+    price: float = None  # type: ignore[assignment]
+    change: float = None  # type: ignore[assignment]
+    changePercent: float = None  # type: ignore[assignment]
+
+
+def _with_extended_hours(quote: Any) -> Any:
+    """Turn a price's raw ``extendedHours`` object into :class:`ExtendedHoursInfo`."""
+    if quote is not None and isinstance(quote.extendedHours, dict):
+        quote.extendedHours = ExtendedHoursInfo.from_dict(quote.extendedHours)
+    return quote
 
 
 @dataclass
@@ -1417,11 +1517,12 @@ class StockPrice(APIModel):
     """
 
     ticker: str = ""
-    currentPrice: float = 0.0
-    change: float = 0.0
-    changePercent: float = 0.0
-    previousClose: float = 0.0
-    volume: int = 0
+    # A price the response leaves out reads as None, never as a zero price.
+    currentPrice: float = None  # type: ignore[assignment]
+    change: float = None  # type: ignore[assignment]
+    changePercent: float = None  # type: ignore[assignment]
+    previousClose: float = None  # type: ignore[assignment]
+    volume: int = None  # type: ignore[assignment]
     timestamp: int = 0
     extendedHours: Optional[ExtendedHoursInfo] = None
     # Appended so that any positional construction of this dataclass keeps
@@ -1441,6 +1542,10 @@ class StockPrice(APIModel):
     delistingReason: Optional[str] = None
     # Cache expiration in Unix epoch seconds.
     expiresEpochSecond: Optional[int] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "StockPrice":
+        return _with_extended_hours(super().from_dict(data))  # type: ignore[return-value]
 
 
 @dataclass
@@ -1507,6 +1612,10 @@ class StockQuote(APIModel):
     # example ``["/api/v1/etfs/SPY/quote"]``, which adds AUM, expense ratio, NAV and
     # inception date (see ``get_etf_quote``). ``None`` for stocks and uncovered funds.
     seeInstead: Optional[List[str]] = None
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "StockQuote":
+        return _with_extended_hours(super().from_dict(data))  # type: ignore[return-value]
 
 
 @dataclass
@@ -1999,9 +2108,10 @@ class EarningsReaction(APIModel):
 
     reportDate: str = ""  # ISO calendar day "YYYY-MM-DD"
     timing: Optional[str] = None  # "AMC" | "BMO" | None; always present
-    priorClose: float = 0.0
-    nextClose: float = 0.0
-    movePct: float = 0.0  # signed percent
+    # A price the response leaves out reads as None, never as a zero price.
+    priorClose: float = None  # type: ignore[assignment]
+    nextClose: float = None  # type: ignore[assignment]
+    movePct: float = None  # type: ignore[assignment]  # signed percent
 
 
 @dataclass
@@ -2040,9 +2150,10 @@ class EarningsOutcomeStatistics(APIModel):
     count: int = 0
     rate: Optional[float] = None
     withReaction: int = 0
-    fell: int = 0
-    rose: int = 0
-    flat: int = 0
+    # Counts of price moves: None when the response leaves them out, never a count of zero.
+    fell: int = None  # type: ignore[assignment]
+    rose: int = None  # type: ignore[assignment]
+    flat: int = None  # type: ignore[assignment]
     fellRate: Optional[float] = None
     averageMovePct: Optional[float] = None  # signed percent
 
@@ -2174,7 +2285,7 @@ class RankedReportedEarnings(APIModel):
     marketCap: Optional[float] = None  # dollars
     sentisenseScore7d: Optional[float] = None  # 7-day average Score, signed and unbounded
     scoreChange7d: Optional[float] = None  # 7-day average minus 30-day average, score units
-    importance: float = 0.0  # 0 to 1
+    importance: float = None  # type: ignore[assignment]  # 0 to 1; None when not sent
     # "SIGN_FLIP" when the estimate and the reported EPS sit on opposite sides of zero,
     # "OUTSIZED" when the surprise exceeds 100% of the absolute estimate or the estimate
     # is zero. When set, surprisePct is None: the estimate and the reported EPS are usually
@@ -2516,8 +2627,23 @@ class Document(APIModel):
 
 
 @dataclass
+class MatchedEntity(APIModel):
+    """An entity a document search resolved to, in ``DocumentSearchResponse.matchedEntities``."""
+
+    entityType: str = ""  # COMPANY, ETF, PERSON, PRODUCT, ...
+    name: Optional[str] = None
+    ticker: Optional[str] = None  # None for an entity with no listing of its own.
+    urlSlug: Optional[str] = None
+
+
+@dataclass
 class DocumentSearchResponse(APIModel):
-    """Wrapped document search response with metadata."""
+    """Wrapped document search response with metadata.
+
+    ``matchedEntities`` lists the entities the query resolved to. It is set by
+    ``search_documents`` and ``get_documents_by_entity``, as an empty list when nothing
+    matched, and ``None`` on the other document methods.
+    """
 
     documents: List[Document] = field(default_factory=list)
     totalCount: int = 0
@@ -2525,9 +2651,11 @@ class DocumentSearchResponse(APIModel):
     source: Optional[str] = None
     startDate: Optional[str] = None
     endDate: Optional[str] = None
+    matchedEntities: Optional[List[MatchedEntity]] = None
 
     @classmethod
     def from_dict(cls, data: dict) -> "DocumentSearchResponse":
+        matched = data.get("matchedEntities")
         return _with_extra(cls(
             documents=[Document.from_dict(d) for d in data.get("documents", [])],
             totalCount=data.get("totalCount", 0),
@@ -2535,6 +2663,7 @@ class DocumentSearchResponse(APIModel):
             source=data.get("source"),
             startDate=data.get("startDate"),
             endDate=data.get("endDate"),
+            matchedEntities=None if matched is None else [MatchedEntity.from_dict(m) for m in matched],
         ), data)
 
 
@@ -4296,9 +4425,8 @@ class StockRating(APIModel):
     companyName: Optional[str] = None
     """The company the ticker resolved to. ``None`` when no name is held for it."""
     betaNotice: Optional[str] = None
-    """Present while the Rating is in Beta, on every shape: the response shape is
-    stable, while a stock's score can shift between ``methodologyVersion`` values.
-    ``None`` once the Beta ends."""
+    """Deprecated: always an empty string, and ``None`` on older responses. A stock's
+    score can shift between ``methodologyVersion`` values, so read that field instead."""
 
     @classmethod
     def from_dict(cls, data: dict) -> "StockRating":
@@ -5278,10 +5406,18 @@ class IndexSnapshot(APIModel):
 
 @dataclass
 class IndexHistoryPoint(APIModel):
-    """One point on an index's scalar series."""
+    """One point on an index's scalar series.
+
+    ``smoothed`` is the mean of the published ``value``s dated in the
+    ``smoothingDays`` calendar days ending at this point, this point included,
+    on the same scale as ``value``. It is ``None`` when fewer than 4 of those
+    days have a reading, and on every point of an index that serves no smoothed
+    line (``smoothingDays`` is ``None``).
+    """
 
     date: str = ""  # YYYY-MM-DD
     value: Optional[float] = None
+    smoothed: Optional[float] = None
 
 
 @dataclass
@@ -5301,6 +5437,10 @@ class IndexHistoryResponse(APIModel):
     scale: str = ""
     days: int = 0
     history: List[IndexHistoryPoint] = field(default_factory=list)
+    #: Calendar days behind each point's ``smoothed``: 7 for a daily index,
+    #: ``None`` for an index that serves no smoothed line (weekly indexes, Market Mood).
+    #: Appended so that any positional construction keeps binding the same arguments.
+    smoothingDays: Optional[int] = None
 
     @classmethod
     def from_dict(cls, data: dict) -> "IndexHistoryResponse":
@@ -5311,6 +5451,7 @@ class IndexHistoryResponse(APIModel):
             displayName=data.get("displayName", ""),
             scale=data.get("scale", ""),
             days=data.get("days", 0),
+            smoothingDays=data.get("smoothingDays"),
             history=[IndexHistoryPoint.from_dict(p) for p in (data.get("history") or []) if p is not None],
         ), data)
 
@@ -6104,6 +6245,7 @@ class EntityDetailRow(APIModel):
     listing: Optional[str] = None
     appId: Optional[str] = None
     relation: Optional[EntityRelation] = None
+    cik: Optional[str] = None  # SEC company number as 10-digit text; companies only.
 
     @classmethod
     def from_dict(cls, data: dict) -> "EntityDetailRow":

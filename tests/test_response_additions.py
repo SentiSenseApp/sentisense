@@ -363,10 +363,10 @@ def test_fund_quote_carries_see_instead():
 
 
 def test_rating_carries_company_name_and_beta_notice():
-    payload = {"ticker": "AAPL", "rated": True, "companyName": "Apple Inc.", "betaNotice": "Beta: n"}
+    payload = {"ticker": "AAPL", "rated": True, "companyName": "Apple Inc.", "betaNotice": ""}
     rating = call_with_payload("get_rating", payload, "AAPL")
     assert rating.companyName == "Apple Inc."
-    assert rating.betaNotice == "Beta: n"
+    assert rating.betaNotice == ""
     assert dict(rating.extra_fields) == {}
     legacy = call_with_payload("get_rating", {"ticker": "AAPL", "rated": False}, "AAPL")
     assert legacy.companyName is None and legacy.betaNotice is None
