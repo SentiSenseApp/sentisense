@@ -1,5 +1,7 @@
 """SentiSense: the official Python SDK for the SentiSense market intelligence API."""
 
+from typing import TYPE_CHECKING
+
 from sentisense.__about__ import __version__
 from sentisense.client import HealthStatus, SentiSenseClient
 from sentisense.exceptions import (
@@ -177,6 +179,7 @@ from sentisense.types import (
     RankedReportedEarnings,
     RankedUpcomingEarnings,
     RecentEarningsEntry,
+    RelatedEntity,
     ScreenerField,
     ScreenerFieldCatalog,
     ScreenerFieldOption,
@@ -240,7 +243,6 @@ from sentisense.types import (
     InstitutionList,
     InstitutionOptionPosition,
     InstitutionSummary,
-    KBEntity,  # Deprecated alias of OntologyEntity.
     MarketMood,
     MarketMoodHistoryPoint,
     MarketMoodMarket,
@@ -451,6 +453,7 @@ __all__ = [
     "RankedReportedEarnings",
     "RankedUpcomingEarnings",
     "RecentEarningsEntry",
+    "RelatedEntity",
     "ScreenerField",
     "ScreenerFieldCatalog",
     "ScreenerFieldOption",
@@ -515,7 +518,6 @@ __all__ = [
     "InstitutionList",
     "InstitutionOptionPosition",
     "InstitutionSummary",
-    "KBEntity",  # Deprecated alias of OntologyEntity.
     "MarketMood",
     "MarketMoodHistoryPoint",
     "MarketMoodMarket",
@@ -554,3 +556,12 @@ __all__ = [
     "StoryTimelineEntry",
     "TtmFundamentals",
 ]
+
+
+if not TYPE_CHECKING:
+
+    def __getattr__(name: str) -> object:
+        if name == "KBEntity":
+            # An ImportError, so that ``from sentisense import KBEntity`` shows the message.
+            raise ImportError("'KBEntity' was removed in sentisense 1.0.0. Use 'OntologyEntity'.")
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

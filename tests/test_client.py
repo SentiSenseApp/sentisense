@@ -108,9 +108,8 @@ class TestStockEndpoints:
         mock_get.assert_called_once_with("/api/v1/stocks/detailed")
         assert result[0].simpleName == "Agilent"
         assert result[0].companyName == "Agilent Technologies, Inc."
-        # The API never sends "name"; the legacy alias falls back to simpleName
-        # rather than staying an empty string.
-        assert result[0].name == "Agilent"
+        assert not hasattr(result[0], "name")
+        assert result[0].kbEntityId == "kb-company-107"
         assert result[0].socialDominance["rank"] == 451
 
     @patch.object(SentiSenseClient, "_get")
@@ -236,19 +235,16 @@ class TestOntologyEndpoints:
         assert result[0]["urlSlug"] == "apple"
 
     @patch.object(SentiSenseClient, "_get")
-    def test_get_popular_kb_entities_is_a_deprecated_alias(self, mock_get, client):
-        mock_get.return_value = _mock_response(json_data=self.ROWS)
-        with pytest.warns(DeprecationWarning, match="get_popular_entities"):
-            result = client.get_popular_kb_entities()
-        mock_get.assert_called_once_with("/api/v1/ontology/entities/popular")
-        assert result == self.ROWS
+    def test_popular_rows_are_addressed_by_slug(self, mock_get, client):
+        rows = [{"id": "kb/person/1", "iconUrl": None, "displayName": "Tim Cook", "urlSlug": "Tim-Cook"}]
+        mock_get.return_value = _mock_response(json_data=rows)
+        assert client.get_popular_entities() == [{"displayName": "Tim Cook", "urlSlug": "Tim-Cook"}]
 
-    def test_kb_entity_type_is_the_ontology_entity_type(self):
+    def test_old_names_are_gone(self, client):
         import sentisense
-        from sentisense.types import KBEntity, OntologyEntity
 
-        assert KBEntity is OntologyEntity
-        assert sentisense.KBEntity is sentisense.OntologyEntity
+        assert not hasattr(client, "get_popular_kb_entities")
+        assert "KBEntity" not in sentisense.__all__
 
     def test_get_all_kb_entities_removed(self, client):
         assert not hasattr(client, "get_all_kb_entities")
@@ -703,7 +699,7 @@ class TestDocumentEndpoints:
         )
         stories = client.search_stories("boj")
         assert stories[0].id == "boj-lifts-rates-09182026"
-        assert stories[0].clusterId == "boj-lifts-rates-09182026"
+        assert not hasattr(stories[0], "clusterId")
         assert stories[0].cluster.id == "boj-lifts-rates-09182026"
 
     @patch.object(SentiSenseClient, "_get")

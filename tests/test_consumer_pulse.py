@@ -274,6 +274,9 @@ def test_every_response_key_is_declared_and_every_declared_field_is_served(clien
             collect(result.data, body["data"])
         else:
             collect(cls.from_dict(body), body)
+    # The client drops these before a caller sees the entity.
+    for cls in sent:
+        sent[cls] -= set(cls._REMOVED)
     differences = {
         cls.__name__: keys ^ {f.name for f in dataclasses.fields(cls)} for cls, keys in sent.items()
     }

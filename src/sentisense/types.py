@@ -12,6 +12,7 @@ it, and ``obj.extra_fields`` lists every such key. Declared fields always win.
 from __future__ import annotations
 
 import dataclasses
+import re
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import (
@@ -378,11 +379,9 @@ class StockEntity(TypedDict, total=False):
     """A tracked entity related to a stock, from :meth:`SentiSenseClient.get_stock_entities`.
 
     Address the entity by ``urlSlug``, the handle the metric and document endpoints
-    take, and label it with ``displayName``. ``id`` is deprecated: it is not a stable
-    public identifier.
+    take, and label it with ``displayName``.
     """
 
-    id: str  # Deprecated: use urlSlug.
     displayName: str
     type: str  # PERSON, PRODUCT, ORGANIZATION, ...
     relatedStock: Optional[str]  # The ticker you queried.
@@ -617,8 +616,9 @@ class PoliticianDirectory(TypedDict, total=False):
 class AnalystConsensus(TypedDict, total=False):
     """The consensus, the ``data`` of :meth:`SentiSenseClient.get_analyst_consensus`.
 
-    The five rating counts are PRO only and 0 in the free preview; ``targetMedian`` and
-    ``recommendationMean`` are ``None`` there. ``numberOfAnalysts`` counts the analysts
+    The five rating counts are PRO only. A free preview sends 0 or ``None`` for them and
+    lists them in the result's ``withheld_fields``, so check there before you read a
+    zero. ``targetMedian`` and ``recommendationMean`` are ``None`` there. ``numberOfAnalysts`` counts the analysts
     who published a price target, a separate group from the five rating counts.
     ``recommendationMean`` runs 1.0 to 5.0, lower is more bullish. ``consensusLabel`` is
     ``None`` whenever ``recommendationMean`` is.
@@ -635,11 +635,11 @@ class AnalystConsensus(TypedDict, total=False):
     upsidePercent: Optional[float]  # Percent, from currentPrice to targetMean.
     consensusLabel: Optional[str]  # STRONG_BUY, BUY, HOLD, SELL or STRONG_SELL.
     recommendationMean: Optional[float]
-    strongBuy: int
-    buy: int
-    hold: int
-    sell: int
-    strongSell: int
+    strongBuy: Optional[int]
+    buy: Optional[int]
+    hold: Optional[int]
+    sell: Optional[int]
+    strongSell: Optional[int]
     updatedAtEpoch: Optional[int]  # Epoch seconds.
 
 
@@ -648,13 +648,11 @@ class AnalystConsensusHistoryPoint(TypedDict, total=False):
 
     ``targetMedian``, ``recommendationMean`` and the five rating counts are ``None`` in
     the free preview. ``countsObserved`` is ``False`` when the panel did not come back
-    that day and the counts are carried forward. ``source`` is deprecated: it is always an
-    empty string, so do not read it. It will be removed in a future version.
+    that day and the counts are carried forward.
     """
 
     snapshotDate: str  # ISO calendar day, YYYY-MM-DD, America/New_York.
     observedAtEpoch: int  # Epoch seconds.
-    source: str  # Deprecated, always "".
     countsObserved: bool
     currentPrice: Optional[float]
     targetLow: Optional[float]
@@ -870,19 +868,13 @@ class AnalystCall(TypedDict, total=False):
 class OntologyEntity(TypedDict, total=False):
     """A popular ontology entity, from :meth:`SentiSenseClient.get_popular_entities`.
 
-    Address it by ``urlSlug`` and label it with ``displayName``. ``id`` is deprecated:
-    it is not a stable public identifier.
+    Address it by ``urlSlug`` and label it with ``displayName``.
     """
 
-    id: str  # Deprecated: use urlSlug.
     displayName: str
     type: str  # PERSON, ORGANIZATION, ...
     urlSlug: Optional[str]
     relatedStock: Optional[str]  # Ticker of the most closely associated stock.
-
-
-KBEntity = OntologyEntity
-"""Deprecated alias of :class:`OntologyEntity`, the earlier name of the same type."""
 
 
 class MarketMoodSignal(TypedDict, total=False):
@@ -1156,6 +1148,7 @@ class MetricBaselines(TypedDict, total=False):
 _EXTRA_ATTR = "_extra_fields"
 _NO_EXTRA: Mapping[str, Any] = MappingProxyType({})
 _DECLARED: Dict[type, FrozenSet[str]] = {}
+_NONE_REMOVED: Mapping[str, str] = MappingProxyType({})
 
 
 def _declared_fields(cls: type) -> FrozenSet[str]:
@@ -1175,6 +1168,44 @@ def _extra_of(obj: Any) -> Mapping[str, Any]:
         return _NO_EXTRA
 
 
+_SLASHED_ID = re.compile(r"kb/([^/]+)/([^/]+)")
+
+
+def _public_id(value: Any) -> Any:
+    """An entity id in its one spelling, ``kb-person-65``, from that or the older ``kb/person/65``."""
+    old = _SLASHED_ID.fullmatch(value) if isinstance(value, str) else None
+    return f"kb-{old.group(1)}-{old.group(2)}" if old else value
+
+
+def _removed_message(name: str, instead: str) -> str:
+    return f"{name!r} was removed in sentisense 1.0.0. {instead}"
+
+
+class _Row(Dict[str, Any]):
+    """A plain response dictionary without the keys 1.0.0 removed, which says so when asked for one."""
+
+    _removed: Mapping[str, str] = MappingProxyType({})
+
+    def __missing__(self, key: str) -> Any:
+        if key in self._removed:
+            raise KeyError(_removed_message(key, self._removed[key]))
+        raise KeyError(key)
+
+    def get(self, key: str, default: Any = None) -> Any:  # type: ignore[override]
+        if key in self._removed and key not in self:
+            raise KeyError(_removed_message(key, self._removed[key]))
+        return super().get(key, default)
+
+
+def _without(row: Any, removed: Mapping[str, str]) -> Any:
+    """``row`` without the ``removed`` keys, each mapped to what to use instead."""
+    if not isinstance(row, dict):
+        return row
+    kept = _Row((key, value) for key, value in row.items() if key not in removed)
+    kept._removed = removed
+    return kept
+
+
 def _with_extra(obj: Any, data: Any) -> Any:
     """Keep the keys of ``data`` that ``obj``'s class does not declare.
 
@@ -1185,7 +1216,11 @@ def _with_extra(obj: Any, data: Any) -> Any:
     if obj is None or not isinstance(data, dict):
         return obj
     declared = _declared_fields(type(obj))
-    extra = {k: v for k, v in data.items() if k not in declared}
+    for name in ("kbEntityId", "entityId"):
+        if name in declared:
+            setattr(obj, name, _public_id(getattr(obj, name)))
+    removed = type(obj)._REMOVED
+    extra = {k: v for k, v in data.items() if k not in declared and k not in removed}
     if extra:
         object.__setattr__(obj, _EXTRA_ATTR, extra)
     return obj
@@ -1221,6 +1256,10 @@ class APIModel:
     An object built with its constructor rather than ``from_dict`` has none.
     """
 
+    #: Names 1.0.0 removed from this model, each with what to use instead. They are never read
+    #: from a response, and asking for one says so.
+    _REMOVED = _NONE_REMOVED
+
     def __getitem__(self, key: str) -> Any:
         extra = _extra_of(self)
         if key in extra:
@@ -1231,6 +1270,8 @@ class APIModel:
         extra = _extra_of(self)
         if key in extra:
             return extra[key]
+        if key in type(self)._REMOVED:
+            raise AttributeError(_removed_message(key, type(self)._REMOVED[key]))
         return getattr(self, key, default)
 
     def __contains__(self, key: str) -> bool:
@@ -1247,6 +1288,8 @@ class APIModel:
                 extra = _extra_of(self)
                 if name in extra:
                     return extra[name]
+                if name in type(self)._REMOVED:
+                    raise AttributeError(_removed_message(name, type(self)._REMOVED[name]))
             message = f"{type(self).__name__!r} object has no attribute {name!r}"
             if not name.startswith("_"):
                 meant = _same_name(name, [*_declared_fields(type(self)), *_extra_of(self)])
@@ -1400,7 +1443,7 @@ class PreviewResult(Generic[T]):
             # "transparent" promise honest regardless of response shape.
             if isinstance(data, dict) and name in data:
                 return data[name]
-            if name.startswith("_"):
+            if name.startswith("_") or name in getattr(type(data), "_REMOVED", ()):
                 raise
         raise AttributeError(self._missing_attribute(name, data))
 
@@ -1487,10 +1530,9 @@ class ExtendedHoursInfo(APIModel):
     """
 
     session: str = ""  # "pre" or "post"
-    # A price the response leaves out reads as None, never as a zero price.
-    price: float = None  # type: ignore[assignment]
-    change: float = None  # type: ignore[assignment]
-    changePercent: float = None  # type: ignore[assignment]
+    price: Optional[float] = None
+    change: Optional[float] = None
+    changePercent: Optional[float] = None
 
 
 def _with_extended_hours(quote: Any) -> Any:
@@ -1517,7 +1559,7 @@ class StockPrice(APIModel):
     """
 
     ticker: str = ""
-    # A price the response leaves out reads as None, never as a zero price.
+    # Always sent: an account without market prices is refused this method instead.
     currentPrice: float = None  # type: ignore[assignment]
     change: float = None  # type: ignore[assignment]
     changePercent: float = None  # type: ignore[assignment]
@@ -1622,11 +1664,10 @@ class StockQuote(APIModel):
 class SimilarStock(APIModel):
     """Peer/similar stock with optional price data."""
 
+    _REMOVED = {"kbEntityId": "Use 'symbol'."}
+
     symbol: str = ""
     name: str = ""
-    # Deprecated: no longer returned by the API; use `symbol` to identify the peer.
-    # Will be removed in a future release.
-    kbEntityId: Optional[str] = None
     price: Optional[float] = None
     changePercent: Optional[float] = None
 
@@ -1650,8 +1691,7 @@ class StockDetail(APIModel):
 
     The API names the company in two fields: ``simpleName`` is the short display
     name ("Agilent") and ``companyName`` is the legal name ("Agilent
-    Technologies, Inc."). ``name`` is a legacy alias the API never sends; it is
-    filled from ``simpleName`` so older code keeps working.
+    Technologies, Inc.").
 
     ``shareClasses`` is set only on the row of a company whose separately
     listed classes are tracked as one company, and lists every class, primary
@@ -1659,8 +1699,9 @@ class StockDetail(APIModel):
     have no row of their own. It is ``None`` on every other row.
     """
 
+    _REMOVED = {"name": "Use 'simpleName' or 'companyName'."}
+
     ticker: str = ""
-    name: str = ""
     simpleName: str = ""
     companyName: str = ""
     kbEntityId: Optional[str] = None
@@ -1670,8 +1711,6 @@ class StockDetail(APIModel):
     shareClasses: Optional[List[ShareClass]] = None
 
     def __post_init__(self) -> None:
-        if not self.name:
-            self.name = self.simpleName or self.companyName
         if self.shareClasses is not None:
             self.shareClasses = [
                 sc if isinstance(sc, ShareClass) else ShareClass.from_dict(sc)
@@ -1802,7 +1841,7 @@ class GraphCounts(APIModel):
 
 @dataclass
 class StockGraph(APIModel):
-    """The company knowledge graph around one ticker. Returned by ``client.get_stock_graph``.
+    """The ontology graph around one ticker. Returned by ``client.get_stock_graph``.
 
     ``root`` is the slug of the company node the traversal starts from. ``depth`` (1 or
     2) and ``cap`` (maximum nodes, 1 to 200) echo the request. ``truncated`` is true when
@@ -2108,10 +2147,9 @@ class EarningsReaction(APIModel):
 
     reportDate: str = ""  # ISO calendar day "YYYY-MM-DD"
     timing: Optional[str] = None  # "AMC" | "BMO" | None; always present
-    # A price the response leaves out reads as None, never as a zero price.
-    priorClose: float = None  # type: ignore[assignment]
-    nextClose: float = None  # type: ignore[assignment]
-    movePct: float = None  # type: ignore[assignment]  # signed percent
+    priorClose: Optional[float] = None
+    nextClose: Optional[float] = None
+    movePct: Optional[float] = None  # signed percent
 
 
 @dataclass
@@ -2150,10 +2188,9 @@ class EarningsOutcomeStatistics(APIModel):
     count: int = 0
     rate: Optional[float] = None
     withReaction: int = 0
-    # Counts of price moves: None when the response leaves them out, never a count of zero.
-    fell: int = None  # type: ignore[assignment]
-    rose: int = None  # type: ignore[assignment]
-    flat: int = None  # type: ignore[assignment]
+    fell: Optional[int] = None
+    rose: Optional[int] = None
+    flat: Optional[int] = None
     fellRate: Optional[float] = None
     averageMovePct: Optional[float] = None  # signed percent
 
@@ -2188,7 +2225,7 @@ class EarningsStatisticsDeviation(APIModel):
     beatRate: Optional[float] = None
     beatsFellRate: Optional[float] = None
     beatRateIsMaterial: bool = False
-    beatsFellRateIsMaterial: bool = False
+    beatsFellRateIsMaterial: Optional[bool] = None  # None when beatsFellRate is not sent.
 
 
 @dataclass
@@ -2285,7 +2322,7 @@ class RankedReportedEarnings(APIModel):
     marketCap: Optional[float] = None  # dollars
     sentisenseScore7d: Optional[float] = None  # 7-day average Score, signed and unbounded
     scoreChange7d: Optional[float] = None  # 7-day average minus 30-day average, score units
-    importance: float = None  # type: ignore[assignment]  # 0 to 1; None when not sent
+    importance: Optional[float] = None  # 0 to 1; None when not sent
     # "SIGN_FLIP" when the estimate and the reported EPS sit on opposite sides of zero,
     # "OUTSIZED" when the surprise exceeds 100% of the absolute estimate or the estimate
     # is zero. When set, surprisePct is None: the estimate and the reported EPS are usually
@@ -2325,8 +2362,9 @@ class RankedEarningsSection(APIModel, Generic[T]):
 class RankedEarnings(APIModel):
     """Recently reported and upcoming earnings ranked by importance."""
 
+    _REMOVED = {"rankingVersion": "Nothing replaces it: the order of the rows is the ranking."}
+
     asOf: int = 0  # epoch seconds
-    rankingVersion: str = ""
     reported: RankedEarningsSection[RankedReportedEarnings] = field(
         default_factory=RankedEarningsSection
     )
@@ -2340,7 +2378,6 @@ class RankedEarnings(APIModel):
         upcoming = data.get("upcoming") or {}
         return _with_extra(cls(
             asOf=data.get("asOf", 0),
-            rankingVersion=data.get("rankingVersion", ""),
             reported=_with_extra(RankedEarningsSection(
                 windowStart=reported.get("windowStart", ""),
                 windowEnd=reported.get("windowEnd", ""),
@@ -2645,9 +2682,10 @@ class DocumentSearchResponse(APIModel):
     matched, and ``None`` on the other document methods.
     """
 
+    _REMOVED = {"searchTicker": "Use 'matchedEntities', or the ticker you asked for."}
+
     documents: List[Document] = field(default_factory=list)
     totalCount: int = 0
-    searchTicker: Optional[str] = None
     source: Optional[str] = None
     startDate: Optional[str] = None
     endDate: Optional[str] = None
@@ -2659,7 +2697,6 @@ class DocumentSearchResponse(APIModel):
         return _with_extra(cls(
             documents=[Document.from_dict(d) for d in data.get("documents", [])],
             totalCount=data.get("totalCount", 0),
-            searchTicker=data.get("searchTicker"),
             source=data.get("source"),
             startDate=data.get("startDate"),
             endDate=data.get("endDate"),
@@ -2690,13 +2727,12 @@ class StoryCluster(APIModel):
 class Story(APIModel):
     """AI-curated news story with impact score and tickers."""
 
+    _REMOVED = {"clusterId": "Use 'id'."}
+
     cluster: Optional[StoryCluster] = None
     #: Stable story id. Pass it to :meth:`SentiSenseClient.get_story_detail` for the
     #: full narrative.
     id: Optional[str] = None
-    #: Deprecated: read :attr:`id`. Kept so existing code keeps working; it is a copy
-    #: of ``id`` and is not read from the response.
-    clusterId: Optional[str] = None
     #: Human-formatted labels for display, e.g. ``"Apple Inc (AAPL)"``. For display
     #: only; do not parse symbols out of these. Use ``tickers`` programmatically.
     displayTickers: List[str] = field(default_factory=list)
@@ -2713,11 +2749,8 @@ class Story(APIModel):
         known = {f.name for f in dataclasses.fields(cls)}
         base = {k: v for k, v in data.items() if k in known and k != "cluster"}
         # The story id comes from ``id``, or from the cluster summary when a response
-        # has no top-level id. ``clusterId`` is deprecated: it is set to that same id
-        # and the response's own ``clusterId`` key is not read.
-        story_id = base.get("id") or (cluster.id if cluster else None) or None
-        base["id"] = story_id
-        base["clusterId"] = story_id
+        # has no top-level id.
+        base["id"] = base.get("id") or (cluster.id if cluster else None) or None
         return _with_extra(cls(**base, cluster=cluster), data)
 
 
@@ -4359,9 +4392,11 @@ class StockRating(APIModel):
     :meth:`~sentisense.client.SentiSenseClient.get_metrics`.
     """
 
+    _REMOVED = {"betaNotice": "Nothing replaces it: it was always empty."}
+
     ticker: Optional[str] = None
     kbEntityId: Optional[str] = None
-    """The stock's ontology id, e.g. ``"kb/company/1"``. Addresses the metrics
+    """The stock's ontology id, e.g. ``"kb-company-1"``. Addresses the metrics
     time series without a second lookup."""
     rated: bool = False
     """Whether a grade exists for this stock on ``asOf``. Branch on this."""
@@ -4424,9 +4459,6 @@ class StockRating(APIModel):
     """The standard financial disclaimer. Display it alongside the grade."""
     companyName: Optional[str] = None
     """The company the ticker resolved to. ``None`` when no name is held for it."""
-    betaNotice: Optional[str] = None
-    """Deprecated: always an empty string, and ``None`` on older responses. A stock's
-    score can shift between ``methodologyVersion`` values, so read that field instead."""
 
     @classmethod
     def from_dict(cls, data: dict) -> "StockRating":
@@ -4586,15 +4618,12 @@ class FundamentalsStatement(TypedDict, total=False):
     value means unavailable, never zero. The trailing, price and market fields at
     the end are ``None`` on every history row and filled only by ``get_fundamentals``.
 
-    Provenance: ``source``, ``sourceRef``, ``secFiled`` and ``lineSources`` are
-    present only on a period served from an SEC-backed record and are absent, not
-    ``None``, on every other period, so read them with ``.get()``. ``source`` is
-    ``"SEC"`` when at least one line comes from the company's own SEC filing,
-    ``"CURATED"`` when a reviewed correction set the row, and ``""`` (an empty
-    string) when no line comes from the company's SEC filing. ``lineSources`` lists the SEC-sourced
-    lines only, keyed by field name; a line not listed came from the data provider.
+    Provenance: ``lineSources``, ``sourceRef`` and ``secFiled`` are present only on a
+    period with lines from the company's own SEC filing and are absent, not ``None``,
+    on every other period, so read them with ``.get()``. ``lineSources`` lists those
+    lines, keyed by field name; a line not listed came from the data provider.
     ``sourceRef`` (an accession number) and ``secFiled`` (ISO date) name the newest
-    filing behind those lines and are present only when ``lineSources`` is.
+    filing behind them.
     """
 
     ticker: str
@@ -4615,7 +4644,6 @@ class FundamentalsStatement(TypedDict, total=False):
     epsDiluted: Optional[float]
     weightedAverageSharesBasic: Optional[int]
     weightedAverageSharesDiluted: Optional[int]
-    sharesOutstanding: Optional[int]  # Deprecated: stops being populated on 2026-12-15.
     totalAssets: Optional[float]
     totalLiabilities: Optional[float]
     totalEquity: Optional[float]
@@ -4638,10 +4666,8 @@ class FundamentalsStatement(TypedDict, total=False):
     roa: Optional[float]  # Percent.
     reportedCurrency: str
     fetchedAt: int  # Epoch seconds.
-    dataSource: Optional[str]  # Deprecated, always "".
     preIpoFiling: Optional[Dict[str, Any]]
     epsBasisRepair: Optional[Dict[str, Any]]
-    source: str  # Deprecated.
     sourceRef: str
     secFiled: str  # ISO calendar day, YYYY-MM-DD.
     lineSources: Dict[str, FundamentalsLineSource]
@@ -4662,13 +4688,12 @@ class FundamentalsHistory(TypedDict, total=False):
     ``periods`` is newest first by ``periodEndDate`` and ``count`` is its length. A
     ticker with no statements (an ETF or fund, a very recent listing, an unknown
     symbol) answers with ``count`` 0, empty ``periods`` and an explanatory
-    ``reason``. ``dataSource`` is deprecated and carries no information.
+    ``reason``.
     """
 
     ticker: str
     timeframe: str
     count: int
-    dataSource: Optional[str]
     reason: Optional[str]
     periods: List[FundamentalsStatement]
 
@@ -6227,14 +6252,45 @@ class EntityRelation(APIModel):
 
 @dataclass
 class EntityDetailRow(APIModel):
-    """The requested entity, or one of its related entities with its ``relation``.
+    """The entity you asked for.
 
-    Address it by ``urlSlug`` and label it with ``displayName``. ``id`` is deprecated:
-    it is not a stable public identifier.
+    Address it by ``urlSlug`` and label it with ``displayName``. ``id`` is written
+    ``kb-person-65``.
     """
 
-    id: Optional[str] = None  # Deprecated: use urlSlug.
-    iconUrl: Optional[str] = None
+    _REMOVED = {
+        "iconUrl": "Nothing replaces it: it was always empty.",
+        "relation": "It is on the rows of 'relatedEntities'.",
+    }
+
+    id: Optional[str] = None
+    displayName: Optional[str] = None
+    type: Optional[str] = None
+    urlSlug: Optional[str] = None
+    relatedStock: Optional[str] = None
+    title: Optional[str] = None
+    category: Optional[str] = None
+    listingCoverage: Optional[str] = None
+    listing: Optional[str] = None
+    appId: Optional[str] = None
+    cik: Optional[str] = None  # SEC company number as 10-digit text; companies only.
+
+    def __post_init__(self) -> None:
+        self.id = _public_id(self.id)
+
+
+@dataclass
+class RelatedEntity(APIModel):
+    """An entity tied to the one you asked for, with the ``relation`` between them.
+
+    Address it by ``urlSlug`` and label it with ``displayName``.
+    """
+
+    _REMOVED = {
+        "id": "Use 'urlSlug'.",
+        "iconUrl": "Nothing replaces it: it was always empty.",
+    }
+
     displayName: Optional[str] = None
     type: Optional[str] = None
     urlSlug: Optional[str] = None
@@ -6245,10 +6301,9 @@ class EntityDetailRow(APIModel):
     listing: Optional[str] = None
     appId: Optional[str] = None
     relation: Optional[EntityRelation] = None
-    cik: Optional[str] = None  # SEC company number as 10-digit text; companies only.
 
     @classmethod
-    def from_dict(cls, data: dict) -> "EntityDetailRow":
+    def from_dict(cls, data: dict) -> "RelatedEntity":
         return _parse_nested(cls, data, relation=EntityRelation)
 
 
@@ -6258,7 +6313,7 @@ class EntityDetail(APIModel):
     description: Optional[str] = None
     profile: Optional[EntityProfile] = None
     latestMetrics: Optional[Dict[str, float]] = None
-    relatedEntities: List[EntityDetailRow] = field(default_factory=list)
+    relatedEntities: List[RelatedEntity] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, data: dict) -> "EntityDetail":
@@ -6266,7 +6321,7 @@ class EntityDetail(APIModel):
             cls, data,
             entity=EntityDetailRow,
             profile=EntityProfile,
-            relatedEntities=EntityDetailRow,
+            relatedEntities=RelatedEntity,
         )
 
 
@@ -6325,3 +6380,12 @@ class WhatChanged(PreviewResult[List[WhatChangedFiling]]):
     total_count: Optional[int]
     sample_company: Optional[bool]
     upgrade: Optional[UpgradeHint]
+
+
+if not TYPE_CHECKING:
+
+    def __getattr__(name: str) -> Any:
+        if name == "KBEntity":
+            # An ImportError, so that ``from sentisense.types import KBEntity`` shows the message.
+            raise ImportError(_removed_message(name, "Use 'OntologyEntity'."))
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

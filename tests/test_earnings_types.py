@@ -529,7 +529,6 @@ class TestGetRankedEarnings:
         result = client.get_ranked_earnings()
 
         assert isinstance(result.data, RankedEarnings)
-        assert result.rankingVersion == "2026.08-v1"
         assert result.reported.totalInWindow == 87
         assert isinstance(result.reported.rows[0], RankedReportedEarnings)
         assert result.reported.rows[0].surprisePct == 3.96

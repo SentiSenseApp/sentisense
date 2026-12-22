@@ -1,5 +1,47 @@
 # Changelog
 
+## 1.0.0
+
+From this release on, a name or a shape is removed only in a new major version. The README ends with
+what to use for each name that is gone.
+
+### Changed
+
+- A price can be missing. Price fields are typed `Optional` on `ExtendedHoursInfo`,
+  `EarningsReaction`, `EarningsOutcomeStatistics`, `EarningsStatisticsDeviation` and
+  `RankedReportedEarnings`, because an account without market prices gets `None` there. Check for
+  `None` before you compute with one.
+- Entity ids read `kb-person-65` everywhere (`kbEntityId`, `entityId` and an entity's own `id`),
+  whichever spelling the API sent. Methods that take an id accept both spellings.
+  Ids you stored as `kb/person/65`, and code that compares with that spelling, stop matching:
+  replace the two slashes with dashes.
+- `EntityDetail.relatedEntities` holds the new `RelatedEntity`. It has no `id`, and `relation`
+  is there and no longer on `EntityDetailRow`.
+- `get_stock_options_intraday_history` is typed as it answers: `data` is `None` on a free preview.
+- The five rating counts on `AnalystConsensus` can be `None`. On a free preview they are hidden:
+  `withheld_fields` names them.
+
+- `yaml.safe_dump` no longer accepts entity rows, fundamentals and breakdown rows as they come. They
+  are still dictionaries, of a type that names the replacement of a removed key: pass `dict(row)`, or
+  `json.loads(json.dumps(answer))` for a whole answer. What `to_dict()` returns dumps as it is.
+
+### Removed
+
+Asking for one of these raises an error that names what to use instead, `.get()` included.
+
+- `get_popular_kb_entities()` and the `KBEntity` type: use `get_popular_entities()` and
+  `OntologyEntity`.
+- `Story.clusterId`: use `Story.id`.
+- `StockDetail.name`: use `simpleName` or `companyName`.
+- `id` and `iconUrl` on the rows of `get_stock_entities`, `get_popular_entities` and
+  `relatedEntities`: use `urlSlug`.
+- `DocumentSearchResponse.searchTicker`: use `matchedEntities`.
+- `sharesOutstanding`, `source` and `dataSource` on fundamentals: use
+  `weightedAverageSharesDiluted` or `weightedAverageSharesBasic`, and `lineSources`.
+- `source` on analyst consensus history points, `SimilarStock.kbEntityId`,
+  `RankedEarnings.rankingVersion` and `StockRating.betaNotice`: nothing replaces them.
+- `hierarchicalKey` on `get_stock_metrics_breakdown` rows: use `entityId`.
+
 ## 0.90.0
 
 ### Added

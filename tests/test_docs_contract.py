@@ -141,11 +141,11 @@ class TestStockDetailShapeDocs:
         fields = {f.name for f in dataclasses.fields(StockDetail)}
         assert {"simpleName", "companyName"} <= fields
 
-    def test_name_falls_back_to_simple_name(self):
+    def test_there_is_no_third_name(self):
         detail = StockDetail.from_dict(
             {"ticker": "A", "simpleName": "Agilent", "companyName": "Agilent Technologies, Inc."}
         )
-        assert detail.name == "Agilent"
+        assert not hasattr(detail, "name")
 
 
 class TestReadmeArgumentDefaults:
@@ -245,23 +245,23 @@ class TestSentimentUnitDocs:
 
 class TestEntityShapeDocs:
     def test_docstring_names_the_fields_the_wire_actually_sends(self):
-        # Live shape on AAPL / NVDA / JPM: id, displayName, type, relatedStock,
-        # urlSlug, title, category, iconUrl. It never sends entityId or name.
+        # Live shape on AAPL / NVDA / JPM: displayName, type, relatedStock, urlSlug,
+        # title, category, plus id and iconUrl, which the client drops.
         doc = SentiSenseClient.get_stock_entities.__doc__ or ""
-        for field in ("``id``", "``displayName``", "``relatedStock``", "``urlSlug``"):
+        for field in ("``displayName``", "``relatedStock``", "``urlSlug``"):
             assert field in doc
-        assert "``entityId``" not in doc
+        for field in ("``entityId``", "``id``", "``iconUrl``"):
+            assert field not in doc
 
 
-class TestEntityIdDeprecationDocs:
-    """Entity rows carry ``id`` and ``urlSlug``; only the slug is the public handle."""
+class TestEntityRowDocs:
+    """The slug is the handle of an entity row; the rows carry no id."""
 
     @pytest.mark.parametrize("method", ["get_stock_entities", "get_popular_entities"])
-    def test_id_is_marked_deprecated_next_to_url_slug(self, method):
+    def test_rows_are_addressed_by_url_slug(self, method):
         doc = getattr(SentiSenseClient, method).__doc__ or ""
         assert "``urlSlug``" in doc
-        assert "Deprecated: not a stable public identifier" in doc
-        assert "kb/" not in doc
+        assert "``id``" not in doc and "kb/" not in doc
 
 
 class TestAnalystFieldDocs:

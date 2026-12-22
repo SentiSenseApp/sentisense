@@ -82,7 +82,7 @@ class TestDetailedRowShareClasses:
         rows = call_with_payload("get_all_stocks_detailed", PAYLOADS["detailedRows"])
         aapl = next(r for r in rows if r.ticker == "AAPL")
         assert aapl.shareClasses is None
-        assert aapl.name == "Apple"
+        assert aapl.simpleName == "Apple"
 
     def test_from_dict_accepts_already_typed_entries(self):
         detail = StockDetail(ticker="ZG", shareClasses=[ShareClass("ZG", True)])

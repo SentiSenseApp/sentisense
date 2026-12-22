@@ -186,7 +186,7 @@ class TestPopularStocks:
         mock_get.assert_called_once_with("/api/v1/stocks/popular/detailed")
         assert len(rows) == 1 and isinstance(rows[0], StockDetail)
         assert rows[0].companyName == "Example Corp"
-        assert rows[0].name == "Example"
+        assert rows[0].simpleName == "Example"
 
     @patch.object(SentiSenseClient, "_get")
     def test_popular_detailed_empty(self, mock_get, client):

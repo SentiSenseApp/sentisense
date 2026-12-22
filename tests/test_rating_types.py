@@ -178,7 +178,7 @@ class TestRatedShape:
         # The rank's denominator. Without it a percentile is a number with no cohort.
         assert result.ratedCount == 1038
         assert result.methodologyVersion == "2026.09-v1"
-        assert result.kbEntityId == "kb/company/1"
+        assert result.kbEntityId == "kb-company-1"
 
     def test_the_letter_is_the_served_one(self, client):
         # Stored, never re-derived here or upstream of here, so the bucket edges live in

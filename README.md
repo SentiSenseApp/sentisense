@@ -95,6 +95,8 @@ There are two shapes under a `PreviewResult`. Some methods, such as `get_insider
 
 `trades.sample_company` is `True` when a free key got the full data because the ticker is a sample company.
 
+**Accounts without market prices.** Some Data License accounts do not get market prices through the API. On those, price fields such as `quote.currentPrice` are `None`, and the calls for prices, charts and the two screener runs raise `AuthenticationError` with `code == "market_price_data_app_only"`. The key is fine and everything else works. [Which calls and fields](https://sentisense.ai/docs/api/#accounts-without-market-prices)
+
 Document searches return a `DocumentSearchResponse` with the rows in `.documents`. How previews, paging, retries and errors work across both SDKs is on one page: [Using the Python and Node SDKs](https://sentisense.ai/docs/support/using-the-python-and-node-sdks/).
 
 ## What you can call
@@ -113,7 +115,7 @@ Each section lists the methods and links to the API docs page that explains ever
 | `get_stock_profile(ticker)` | Company profile |
 | `get_stock_entities(ticker)` | People, products and organizations linked to a stock |
 | `get_what_changed(ticker, form=None, limit=None)` | Compare SEC risk factors across filings of the same form |
-| `get_stock_graph(ticker, depth=1, cap=75)` | The company's knowledge graph: people, products and peers |
+| `get_stock_graph(ticker, depth=1, cap=75)` | The ontology graph around a stock: people, products and peers |
 | `get_similar_stocks(ticker, limit=5)` | Peers with their prices |
 | `get_stock_etfs(ticker, limit=None)` | The ETFs that hold a stock, heaviest weight first |
 | `get_stock_ai_summary(ticker, depth="basic")` | Our research report on the stock. `depth="deep"` is the full report, capped monthly on free keys |
@@ -409,7 +411,7 @@ Use `get_pulse_stock_products(ticker)` for a company's products, `get_pulse_comp
 | `get_popular_entities()` | The most-followed people, products and companies |
 | `search_entities(q, type=None, limit=None)` | Find a person, company, product or topic by name, with the `urlSlug` that `get_metrics` takes |
 
-`get_popular_kb_entities()` and the `KBEntity` type are the earlier names of `get_popular_entities()` and `OntologyEntity`; they still work and are deprecated. `/api/v1/kb` is the earlier name for these routes; it still works and is deprecated. [Ontology API docs](https://sentisense.ai/docs/api/ontology/)
+`/api/v1/kb` is the earlier name for these routes; it still works and is deprecated. [Ontology API docs](https://sentisense.ai/docs/api/ontology/)
 
 ## Error Handling
 
@@ -448,6 +450,21 @@ Older copies of this README, cached by search engines and AI tools, list methods
 | `get_mentions`, `get_mention_count`, `get_mention_count_by_source` | `get_metrics` or `get_metrics_distribution` with `metric_type="mentions"` | 0.29.0 |
 | `get_kb_entity`, `get_all_kb_entities` | `get_popular_entities()`, `get_stock_entities(ticker)` or `search_entities(q)` | 0.29.0, 0.30.0 |
 | `get_story` | `get_story_detail(story_id)` | 0.3.0 |
+| `get_popular_kb_entities`, the `KBEntity` type | `get_popular_entities()`, `OntologyEntity` | 1.0.0 |
+
+These fields are gone since 1.0.0. Reading one raises an error that says what to use:
+
+| Old field | Use instead |
+|-----------|-------------|
+| `story.clusterId` | `story.id` |
+| `stock.name` on `get_all_stocks_detailed()` rows | `stock.simpleName` or `stock.companyName` |
+| `id` and `iconUrl` on entity rows | `urlSlug` |
+| `searchTicker` on document searches | `matchedEntities` |
+| `sharesOutstanding` on fundamentals | `weightedAverageSharesDiluted` or `weightedAverageSharesBasic` |
+| `source` and `dataSource` on fundamentals | `lineSources` |
+| `hierarchicalKey` on metrics breakdown rows | `entityId` |
+| `kbEntityId` on similar stocks | `symbol` |
+| `source` on consensus history, `rankingVersion` on ranked earnings, `betaNotice` on the Rating | nothing: drop it |
 
 ## Links
 

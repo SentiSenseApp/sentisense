@@ -362,14 +362,14 @@ def test_fund_quote_carries_see_instead():
     assert call_with_payload("get_stock_quote", {"ticker": "AAPL"}, "AAPL").seeInstead is None
 
 
-def test_rating_carries_company_name_and_beta_notice():
+def test_rating_carries_company_name_and_no_beta_notice():
     payload = {"ticker": "AAPL", "rated": True, "companyName": "Apple Inc.", "betaNotice": ""}
     rating = call_with_payload("get_rating", payload, "AAPL")
     assert rating.companyName == "Apple Inc."
-    assert rating.betaNotice == ""
+    assert not hasattr(rating, "betaNotice")
     assert dict(rating.extra_fields) == {}
     legacy = call_with_payload("get_rating", {"ticker": "AAPL", "rated": False}, "AAPL")
-    assert legacy.companyName is None and legacy.betaNotice is None
+    assert legacy.companyName is None
 
 
 def test_ranked_reported_rows_carry_the_surprise_flag():

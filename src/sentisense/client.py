@@ -7,9 +7,8 @@ import random
 import re
 import socket
 import time
-import warnings
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence, Type, TypeVar, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Literal, Mapping, Optional, Sequence, Type, TypeVar, Union
 from urllib.parse import quote, urlsplit
 
 import requests
@@ -24,6 +23,9 @@ from sentisense.exceptions import (
     _raise_for_status,
 )
 from sentisense.types import (
+    _public_id,
+    _removed_message,
+    _without,
     APIModel,
     EntityDetail,
     PulseCompanySocial,
@@ -311,11 +313,42 @@ def _segment(value: Any, name: str, *, strict: bool = False) -> str:
     any request is made. Any other value is sent, an empty one included, and the API
     answers it. ``strict`` also rejects an empty or whitespace-only value.
     """
-    text = str(value)
+    text = str(_public_id(value))
     if text in (".", "..") or (strict and not text.strip()):
         rule = "empty, '.' or '..'" if strict else "'.' or '..'"
         raise ValueError(f"{name} must not be {rule}; got {text!r}")
     return quote(text, safe="")
+
+
+# Keys 1.0.0 removed from responses that stay plain dictionaries, with what to use instead.
+_EMPTY = "Nothing replaces it: it was always empty."
+_ENTITY_ROW = {"id": "Use 'urlSlug'.", "iconUrl": _EMPTY}
+_STATEMENT = {
+    "sharesOutstanding": "Use 'weightedAverageSharesDiluted' or 'weightedAverageSharesBasic'.",
+    "source": "Use 'lineSources'.",
+    "dataSource": "Use 'lineSources'.",
+}
+_BREAKDOWN_ROW = {"hierarchicalKey": "Use 'entityId'."}
+
+
+def _entity_rows(rows: Any) -> List[Any]:
+    """Entity rows, addressed by ``urlSlug``."""
+    return [_without(row, _ENTITY_ROW) for row in rows or []]
+
+
+def _breakdown(body: Any) -> Any:
+    """A metrics breakdown with its entity ids in one spelling."""
+    if not isinstance(body, dict):
+        return body
+    plain = {**body}
+    if "kbEntityId" in plain:
+        plain["kbEntityId"] = _public_id(plain["kbEntityId"])
+    if isinstance(plain.get("entities"), list):
+        plain["entities"] = [_without(row, _BREAKDOWN_ROW) for row in plain["entities"]]
+        for row in plain["entities"]:
+            if "entityId" in row:
+                row["entityId"] = _public_id(row["entityId"])
+    return plain
 
 
 def _is_quota_exceeded(response: "requests.Response") -> bool:
@@ -427,6 +460,13 @@ class SentiSenseClient:
             "X-SentiSense-API-Key": api_key,
             "User-Agent": f"sentisense-python/{__version__}",
         })
+
+    if not TYPE_CHECKING:
+
+        def __getattr__(self, name: str) -> Any:
+            if name == "get_popular_kb_entities":
+                raise AttributeError(_removed_message(name, "Use 'get_popular_entities()'."))
+            raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
 
     # ── Private HTTP helpers ────────────────────────────────────
 
@@ -704,18 +744,15 @@ class SentiSenseClient:
 
         Each entry carries ``urlSlug`` (the entity's public handle, e.g.
         ``"Tim-Cook"``), ``displayName``, ``type`` ("PERSON", "PRODUCT", ...),
-        ``relatedStock``, and the nullable ``title``, ``category`` and ``iconUrl``.
+        ``relatedStock``, and the nullable ``title`` and ``category``.
         A product with a tracked companion app also carries ``appId``.
         Pass ``urlSlug`` to :meth:`get_metrics` to pull an entity's time series.
-
-        Each entry also carries ``id``, the entity id as sent by the API.
-        Deprecated: not a stable public identifier. Use ``urlSlug`` to refer to an
-        entity.
 
         Args:
             ticker: Stock ticker symbol (e.g., ``"AAPL"``).
         """
-        return self._get(f"/api/v1/stocks/{_segment(ticker, 'ticker')}/entities").json()
+        rows = self._get(f"/api/v1/stocks/{_segment(ticker, 'ticker')}/entities").json()
+        return _entity_rows(rows)
 
     def get_what_changed(
         self, ticker: str, *, form: Optional[Literal["10-K", "10-Q"]] = None,
@@ -747,7 +784,7 @@ class SentiSenseClient:
         )
 
     def get_stock_graph(self, ticker: str, depth: int = 1, cap: int = 75) -> StockGraph:
-        """Get the company knowledge graph around a stock: its people, products and peers.
+        """Get the ontology graph around a stock: its people, products and peers.
 
         Returns a :class:`~sentisense.types.StockGraph` with typed ``nodes``
         (``slug``, ``displayName``, ``type``), typed ``edges`` (``source``, ``target``,
@@ -825,7 +862,7 @@ class SentiSenseClient:
     ) -> Dict[str, Any]:
         """Get a stock's sentiment or mention metrics broken down by entity over a window.
 
-        Returns the response as a plain dict.
+        Returns the response as a plain dict. Its entity ids are written ``kb-person-65``.
 
         Args:
             ticker: Stock ticker symbol (e.g. ``"AAPL"``).
@@ -836,10 +873,11 @@ class SentiSenseClient:
         Raises:
             NotFoundError: SentiSense does not track the ticker.
         """
-        return self._get(
+        body = self._get(
             f"/api/v1/stocks/{_segment(ticker, 'ticker')}/metrics/{_segment(metric_type, 'metric_type')}/breakdown",
             params={"startTime": start_time, "endTime": end_time},
         ).json()
+        return _breakdown(body)
 
     def get_similar_stocks(self, ticker: str, limit: int = 5) -> List[SimilarStock]:
         """Get peer/similar stocks with current prices.
@@ -1109,24 +1147,20 @@ class SentiSenseClient:
         adjustment: those are assembled separately, and whether they carry a split adjustment of
         their own depends on which source served them.
 
-        .. deprecated:: 2026-12-15
-            ``sharesOutstanding`` stops being populated on 2026-12-15. It is not a period-end
-            shares-outstanding count despite the name, and it means different things on
-            different rows. Use ``weightedAverageSharesDiluted`` or
-            ``weightedAverageSharesBasic`` and handle ``None``, which now means the provider did
-            not report that count rather than silently substituting the other one.
+        Share counts are ``weightedAverageSharesDiluted`` and ``weightedAverageSharesBasic``,
+        each ``None`` when the provider did not report it.
 
         Example:
             >>> q = client.get_fundamentals("AAPL")
             >>> abs(q["capitalExpenditure"]), q["freeCashFlow"]
-            >>> q.get("weightedAverageSharesDiluted")  # not q["sharesOutstanding"]
+            >>> q.get("weightedAverageSharesDiluted")
         """
         params: Dict[str, Any] = {"ticker": ticker, "timeframe": timeframe}
         if fiscal_period:
             params["fiscalPeriod"] = fiscal_period
         if fiscal_year:
             params["fiscalYear"] = fiscal_year
-        return self._get("/api/v1/stocks/fundamentals", params=params).json()
+        return _without(self._get("/api/v1/stocks/fundamentals", params=params).json(), _STATEMENT)
 
     def get_current_fundamentals(self, ticker: str) -> TtmFundamentals:
         """Get the most recent fundamentals snapshot for a ticker.
@@ -1146,7 +1180,7 @@ class SentiSenseClient:
     ) -> FundamentalsHistory:
         """Get several periods of full financial statements for a stock, newest first.
 
-        Returns ``{ticker, timeframe, count, dataSource, reason, periods}``. Each
+        Returns ``{ticker, timeframe, count, reason, periods}``. Each
         entry of ``periods`` is the same period object :meth:`get_fundamentals`
         returns for one period (income statement, balance sheet, cash flow and
         derived ratios, keyed camelCase as on the wire), with the trailing-twelve-
@@ -1159,14 +1193,11 @@ class SentiSenseClient:
         symbol) returns ``count`` 0, an empty ``periods`` and a ``reason``, not an
         error.
 
-        Provenance: a period served from an SEC-backed record carries ``source``
-        (``"SEC"`` when at least one line comes from the company's own SEC filing,
-        ``"CURATED"`` when a reviewed correction set the row, ``""`` when no line
-        comes from the company's SEC filing), ``lineSources`` (the SEC-sourced
-        lines only, keyed by field name, each ``{"source", "accession", "filed"}``),
-        and ``sourceRef`` and ``secFiled`` naming the newest filing behind those
-        lines. The four keys are absent, not ``None``, on every other period, so
-        read them with ``period.get("source")``.
+        Provenance: a period with lines from the company's own SEC filing carries
+        ``lineSources`` (those lines only, keyed by field name, each
+        ``{"source", "accession", "filed"}``), and ``sourceRef`` and ``secFiled``
+        naming the newest filing behind them. The three keys are absent, not
+        ``None``, on every other period, so read them with ``.get()``.
 
         Args:
             ticker: Stock ticker symbol.
@@ -1184,7 +1215,11 @@ class SentiSenseClient:
             params["timeframe"] = timeframe
         if limit is not None:
             params["limit"] = limit
-        return self._get("/api/v1/stocks/fundamentals/history", params=params).json()
+        body = self._get("/api/v1/stocks/fundamentals/history", params=params).json()
+        history = _without(body, {"dataSource": _STATEMENT["dataSource"]})
+        if isinstance(history.get("periods"), list):
+            history["periods"] = [_without(period, _STATEMENT) for period in history["periods"]]
+        return history
 
     def get_fundamentals_pe(
         self,
@@ -2128,7 +2163,7 @@ class SentiSenseClient:
 
     def get_stock_options_intraday_history(
         self, ticker: str, session: Optional[str] = None
-    ) -> PreviewResult[OptionsIntradayHistory]:
+    ) -> PreviewResult[Optional[OptionsIntradayHistory]]:
         """Get one stock's or ETF's intraday options series for one session: its numbers
         at every 15-minute cycle of the intraday board, oldest cycle first.
 
@@ -2616,12 +2651,15 @@ class SentiSenseClient:
             params["to"] = to_date
         if limit is not None:
             params["limit"] = limit
-        return self._unwrap(
+        result = self._unwrap(
             self._get(
                 f"/api/v1/analyst/{_segment(ticker.upper(), 'ticker')}/consensus/history",
                 params=params,
             ).json(),
         )
+        if isinstance(result.data, dict) and isinstance(result.data.get("history"), list):
+            result.data["history"] = [_without(day, {"source": _EMPTY}) for day in result.data["history"]]
+        return result
 
     def get_analyst_called_it(
         self,
@@ -3009,24 +3047,8 @@ class SentiSenseClient:
         Each entry carries ``urlSlug`` (the entity's public handle; pass it to
         :meth:`get_metrics`), ``displayName``, ``type`` and the nullable
         ``relatedStock``, in the same row shape as :meth:`get_stock_entities`.
-
-        Each entry also carries ``id``, the entity id as sent by the API.
-        Deprecated: not a stable public identifier. Use ``urlSlug`` to refer to an
-        entity.
         """
-        return self._get("/api/v1/ontology/entities/popular").json()
-
-    def get_popular_kb_entities(self) -> List[OntologyEntity]:
-        """Deprecated: use :meth:`get_popular_entities`, which returns the same rows.
-
-        Emits a ``DeprecationWarning`` and calls :meth:`get_popular_entities`.
-        """
-        warnings.warn(
-            "get_popular_kb_entities() is deprecated; use get_popular_entities()",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.get_popular_entities()
+        return _entity_rows(self._get("/api/v1/ontology/entities/popular").json())
 
     def search_entities(
         self, q: str, type: Optional[str] = None, limit: Optional[int] = None
@@ -3069,7 +3091,7 @@ class SentiSenseClient:
     def list_etfs(self) -> List[EtfInfo]:
         """List every ETF tracked by SentiSense.
 
-        Sorted by ticker. Each entry includes ticker, fund name, KB entity ID,
+        Sorted by ticker. Each entry includes ticker, fund name, ontology entity id,
         URL slug, issuer, tracked index, and asset class.
 
         Auth: API key required (no quota cost).
@@ -3535,7 +3557,7 @@ class SentiSenseClient:
 
         Args:
             story_id: The story's id, as returned on :attr:`Story.id` (the same
-                value as ``story.clusterId`` and ``story.cluster.id``) by
+                value as ``story.cluster.id``) by
                 :meth:`get_stories`, :meth:`search_stories` and
                 :meth:`get_stories_by_ticker`.
 
@@ -3544,7 +3566,11 @@ class SentiSenseClient:
             and the bullish and bearish views, as a plain dictionary typed as
             :class:`~sentisense.types.StoryDetail`.
         """
-        return self._get(f"/api/v1/documents/stories/{_segment(story_id, 'story_id')}").json()
+        story = self._get(f"/api/v1/documents/stories/{_segment(story_id, 'story_id')}").json()
+        for row in (story.get("relatedEntities") or []) if isinstance(story, dict) else []:
+            if "entityId" in row:
+                row["entityId"] = _public_id(row["entityId"])
+        return story
 
     def get_stories_by_ticker(self, ticker: str, limit: Optional[int] = None) -> List[Story]:
         """Get news stories for a specific stock.

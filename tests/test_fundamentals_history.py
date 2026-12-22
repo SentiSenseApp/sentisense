@@ -50,31 +50,32 @@ class TestRequest:
 
 
 class TestResponse:
-    def test_returns_the_envelope_as_received(self):
+    def test_returns_the_envelope_without_the_removed_keys(self):
         result, _ = _call(FIXTURES["history"], "EXMP")
-        assert result == FIXTURES["history"]
+        gone = {"sharesOutstanding", "source", "dataSource"}
+        sent = {k: v for k, v in FIXTURES["history"].items() if k not in gone}
+        sent["periods"] = [{k: v for k, v in p.items() if k not in gone} for p in sent["periods"]]
+        assert result == sent
         assert result["count"] == len(result["periods"]) == 3
 
     def test_sec_backed_period_names_its_filing_and_lines(self):
         result, _ = _call(FIXTURES["history"], "EXMP")
         period = result["periods"][0]
-        assert period["source"] == "SEC"
         assert period["sourceRef"] == "0000000001-26-000002"
         assert period["secFiled"] == "2026-11-04"
         line = period["lineSources"]["revenue"]
         assert line == {"source": "SEC", "accession": "0000000001-26-000002", "filed": "2026-11-04"}
 
-    def test_non_sec_period_has_an_empty_source_but_no_line_list(self):
+    def test_non_sec_period_has_no_line_list(self):
         result, _ = _call(FIXTURES["history"], "EXMP")
         period = result["periods"][1]
-        assert period["source"] == ""
         for key in ("sourceRef", "secFiled", "lineSources"):
             assert key not in period
 
     def test_provenance_is_absent_not_null_on_other_periods(self):
         result, _ = _call(FIXTURES["history"], "EXMP")
         period = result["periods"][2]
-        for key in PROVENANCE:
+        for key in set(PROVENANCE) - {"source"}:
             assert key not in period
             assert period.get(key) is None
 
@@ -87,7 +88,8 @@ class TestResponse:
 
 class TestAnnotations:
     def test_the_period_annotation_covers_every_key_the_api_sends(self):
-        declared = set(FundamentalsStatement.__annotations__)
+        # sharesOutstanding, dataSource and source carry nothing and are not typed.
+        declared = set(FundamentalsStatement.__annotations__) | {"sharesOutstanding", "dataSource", "source"}
         for period in FIXTURES["history"]["periods"]:
             assert not set(period) - declared, sorted(set(period) - declared)
 
@@ -101,6 +103,6 @@ class TestAnnotations:
     def test_line_source_annotation_names_the_wire_keys(self):
         assert set(FundamentalsLineSource.__annotations__) == {"source", "accession", "filed"}
         assert set(FundamentalsHistory.__annotations__) == {
-            "ticker", "timeframe", "count", "dataSource", "reason", "periods"
+            "ticker", "timeframe", "count", "reason", "periods"
         }
-        assert set(PROVENANCE) <= set(FundamentalsStatement.__annotations__)
+        assert set(PROVENANCE) - {"source"} <= set(FundamentalsStatement.__annotations__)
